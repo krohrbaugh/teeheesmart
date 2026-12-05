@@ -1,5 +1,7 @@
 from typing import Optional
 
+import pytest
+
 from teeheesmart.hex.io import Command, Instruction
 from teeheesmart.hex.media_switch import MediaSwitch
 
@@ -118,6 +120,27 @@ class TestMediaSwitch:
 
     assert sut.selected_source == expected_source
     assert fake_device.processed_instructions == expected
+
+  def test_known_input_count_skips_detection(self):
+    selected_source = 3
+    fake_device = FakeDevice()
+    fake_device.response_instructions = [
+      [Instruction(Command.CURRENT_ACTIVE_INPUT, selected_source - 1)],
+    ]
+
+    sut = MediaSwitch(fake_device, input_count = 8)
+
+    assert sut.input_count == 8
+    assert sut.selected_source == selected_source
+    # Only the status query; no SWITCH_VIDEO probing
+    assert fake_device.processed_instructions == [
+      Instruction(Command.QUERY_ACTIVE_INPUT)
+    ]
+
+  @pytest.mark.parametrize("input_count", [0, 17, -1])
+  def test_invalid_input_count_raises(self, input_count: int):
+    with pytest.raises(ValueError):
+      MediaSwitch(FakeDevice(), input_count = input_count)
 
   def create_media_switch(
       self,

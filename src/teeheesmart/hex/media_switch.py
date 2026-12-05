@@ -1,3 +1,5 @@
+from typing import Optional
+
 from ..constants import LOGGER
 from ..media_switch import MediaSwitch as MediaSwitchProtocol
 from .io import Command, Instruction, TcpDevice
@@ -5,13 +7,30 @@ from .io import Command, Instruction, TcpDevice
 MAX_SUPPORTED_INPUTS = 16
 
 class MediaSwitch(MediaSwitchProtocol):
-  def __init__(self, device: TcpDevice):
-    self._device = device 
+  def __init__(self, device: TcpDevice, input_count: Optional[int] = None):
+    """
+    Args:
+      device (TcpDevice): Device to communicate with.
+      input_count (Optional[int]): Number of inputs, if already known. When
+        omitted, it is detected by selecting inputs from the highest down
+        until the device accepts one, which visibly switches the connected
+        displays. Callers that create instances repeatedly should detect it
+        once and pass it in.
+    """
+    if input_count is not None and not 1 <= input_count <= MAX_SUPPORTED_INPUTS:
+      raise ValueError(
+        f'input_count must be between 1 and {MAX_SUPPORTED_INPUTS}, '
+        f'inclusive. Received: {input_count}'
+      )
+    self._device = device
     self._selected_source = 0
     self._input_count = 0
     self._output_count = 1 # Matrix switches not currently supported
     self.update()
-    self._determine_input_count()
+    if input_count is None:
+      self._determine_input_count()
+    else:
+      self._input_count = input_count
 
   def select_source(self, input: int) -> None:
     """

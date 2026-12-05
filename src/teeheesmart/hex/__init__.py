@@ -10,7 +10,8 @@ from .media_switch import MediaSwitch
 def get_tcp_media_switch(
     host: str,
     port: Optional[int] = None,
-    timeout_sec: Optional[float] = None
+    timeout_sec: Optional[float] = None,
+    input_count: Optional[int] = None,
   ) -> MediaSwitchProtocol:
   if timeout_sec is None:
     # Let `TcpEndpoint` manage timeout
@@ -18,4 +19,4 @@ def get_tcp_media_switch(
   else:
     endpoint = TcpEndpoint(host, port, timeout_sec)
   tcp_device = TcpDevice(endpoint)
-  return MediaSwitch(tcp_device)
+  return MediaSwitch(tcp_device, input_count)
