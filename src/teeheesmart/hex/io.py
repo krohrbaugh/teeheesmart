@@ -145,6 +145,8 @@ class TcpEndpoint:
   """
   DEFAULT_PORT: int = 5000
   DEFAULT_TIMEOUT_SEC: float = 0.250
+  # Bounds how long an unreachable device can block the caller
+  CONNECT_TIMEOUT_SEC: float = 3.0
 
   def __init__(
       self,
@@ -206,7 +208,8 @@ class TcpDevice:
   
   def _create_connection(self) -> socket.socket:
     conn = socket.create_connection(
-      (self._endpoint.host, self._endpoint.port)
+      (self._endpoint.host, self._endpoint.port),
+      timeout=TcpEndpoint.CONNECT_TIMEOUT_SEC,
     )
     conn.settimeout(self._endpoint.timeout_sec)
     return conn
