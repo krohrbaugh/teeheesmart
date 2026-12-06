@@ -159,10 +159,12 @@ class TestTcpDevice:
     captured_host = False
     captured_port = False
     fake_socket = FakeSocket()
-    def capture_create_connection(host_port_tuple):
-      nonlocal captured_host, captured_port
+    captured_connect_timeout = None
+    def capture_create_connection(host_port_tuple, timeout=None):
+      nonlocal captured_host, captured_port, captured_connect_timeout
       captured_host = host_port_tuple[0]
       captured_port = host_port_tuple[1]
+      captured_connect_timeout = timeout
       return fake_socket
     monkeypatch.setattr(socket, 'create_connection', capture_create_connection)
     endpoint = TcpEndpoint(expected_host, expected_port, expected_timeout)
@@ -172,6 +174,7 @@ class TestTcpDevice:
 
     assert captured_host == expected_host
     assert captured_port == expected_port
+    assert captured_connect_timeout == expected_timeout
     assert fake_socket.timeout == expected_timeout
 
   def test_process_dispatches_single_instruction(self, monkeypatch: pytest.MonkeyPatch):
@@ -247,7 +250,7 @@ class TestTcpDevice:
 
   def stub_socket(self, patch: pytest.MonkeyPatch) -> FakeSocket:
     fake_socket = FakeSocket()
-    patch.setattr(socket, 'create_connection', lambda *_: fake_socket)
+    patch.setattr(socket, 'create_connection', lambda *_, **__: fake_socket)
     return fake_socket
 
   def create_device(self, endpoint: TcpEndpoint = TcpEndpoint('localhost')):
