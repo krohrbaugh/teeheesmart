@@ -117,8 +117,7 @@ class MediaSwitch(MediaSwitchProtocol):
         self._input_count = self.selected_source
         break
 
-    # Restore previously selected input. If it was unknown, do not guess:
-    # select_source() would normalize 0 to input 1.
+    # Restore previously selected input, if known
     if prev_selected_source > 0:
       self.select_source(prev_selected_source)
   

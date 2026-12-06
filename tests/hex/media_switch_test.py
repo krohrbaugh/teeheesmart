@@ -123,6 +123,7 @@ class TestMediaSwitch:
 
   def test_detection_does_not_select_input_1_when_initial_input_unknown(self):
     input_count = 4
+    expected_video_switches = list(range(16, input_count - 1, -1))
     fake_device = FakeDevice()
     fake_device.response_instructions = [
       [], # QUERY_ACTIVE_INPUT: no answer, so the starting input is unknown
@@ -133,11 +134,12 @@ class TestMediaSwitch:
     sut = MediaSwitch(fake_device)
 
     assert sut.input_count == input_count
-    switches = [
+    actual_video_switches = [
       i.data_value for i in fake_device.processed_instructions
       if i.id == Command.SWITCH_VIDEO
     ]
-    assert switches == list(range(16, input_count - 1, -1))
+    assert actual_video_switches == expected_video_switches
+
   def test_known_input_count_skips_detection(self):
     selected_source = 3
     fake_device = FakeDevice()
