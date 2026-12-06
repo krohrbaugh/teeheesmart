@@ -9,7 +9,8 @@ from .hex import get_tcp_media_switch
 
 def get_media_switch(
     url: str,
-    timeout_sec: Optional[float] = None
+    timeout_sec: Optional[float] = None,
+    input_count: Optional[int] = None,
   ) -> MediaSwitch:
   """
   Create media switch representation whose state can be accessed via the specified
@@ -49,6 +50,10 @@ def get_media_switch(
     timeout_sec (Optional[float]): Timeout, in seconds, to use when communicating
       with the device. Default: None, which allows the underlying protocol driver
       to determine.
+    input_count (Optional[int]): Number of inputs on the device, if known.
+      Default: None, which detects it by selecting inputs from the highest
+      down, switching the connected displays while it runs. Pass the value
+      from an earlier `MediaSwitch.input_count` to skip detection.
 
   Returns:
     MediaSwitch: Representation of the media switch device, including methods for
@@ -60,6 +65,7 @@ def get_media_switch(
       host = endpoint.host,
       port = endpoint.port,
       timeout_sec = timeout_sec,
+      input_count = input_count,
     )
   else:
     raise ValueError(f'Unsupported url specified: {url}')
