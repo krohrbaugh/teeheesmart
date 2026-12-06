@@ -174,7 +174,7 @@ class TestTcpDevice:
 
     assert captured_host == expected_host
     assert captured_port == expected_port
-    assert captured_connect_timeout == TcpEndpoint.CONNECT_TIMEOUT_SEC
+    assert captured_connect_timeout == expected_timeout
     assert fake_socket.timeout == expected_timeout
 
   def test_process_dispatches_single_instruction(self, monkeypatch: pytest.MonkeyPatch):
