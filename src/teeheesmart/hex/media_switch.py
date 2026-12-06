@@ -117,8 +117,9 @@ class MediaSwitch(MediaSwitchProtocol):
         self._input_count = self.selected_source
         break
 
-    # Restore previously selected input
-    self.select_source(prev_selected_source)
+    # Restore previously selected input, if known
+    if prev_selected_source > 0:
+      self.select_source(prev_selected_source)
   
   def _update_instructions(self) -> list[Instruction]:
     return [
