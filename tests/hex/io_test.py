@@ -158,9 +158,9 @@ class TestTcpDevice:
     expected_timeout = 0.101
     captured_host = False
     captured_port = False
-    fake_socket = FakeSocket()
     captured_connect_timeout = None
-    def capture_create_connection(host_port_tuple, timeout=None):
+    fake_socket = FakeSocket()
+    def capture_create_connection(host_port_tuple, timeout = None):
       nonlocal captured_host, captured_port, captured_connect_timeout
       captured_host = host_port_tuple[0]
       captured_port = host_port_tuple[1]
