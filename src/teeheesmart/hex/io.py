@@ -206,7 +206,8 @@ class TcpDevice:
   
   def _create_connection(self) -> socket.socket:
     conn = socket.create_connection(
-      (self._endpoint.host, self._endpoint.port)
+      (self._endpoint.host, self._endpoint.port),
+      timeout = self._endpoint.timeout_sec,
     )
     conn.settimeout(self._endpoint.timeout_sec)
     return conn
