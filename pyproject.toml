@@ -1,13 +1,13 @@
 [project]
 name = "teeheesmart"
-version = "0.9.0"
+version = "0.9.5"
 authors = [
   { name = "Kevin Rohrbaugh", email="code@rhrbgh.com" },
 ]
 description = "API for controlling a TESmart media switch using Hex protocol"
 keywords = ["home assistant", "home automation", "tesmart", "hdmi", "video"]
 readme = "README.md"
-requires-python = ">= 3.12"
+requires-python = ">= 3.14"
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
