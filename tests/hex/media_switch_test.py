@@ -55,6 +55,27 @@ class TestMediaSwitch:
     assert sut.output_count == output_count
     assert sut.selected_source == selected_source2
 
+  def test_update_retries_after_one_failed_query(self):
+    fake_device = FakeDevice()
+    sut = MediaSwitch(fake_device, input_count = 4)
+    fake_device.clear_instructions()
+    fake_device.process_count = 0
+    fake_device.failures_before_response = 1
+    fake_device.response_instructions = [[Instruction(Command.CURRENT_ACTIVE_INPUT, 2)]]
+
+    sut.update()
+
+    assert fake_device.process_count == 2
+    assert sut.selected_source == 3
+
+  def test_update_raises_when_status_query_keeps_failing(self):
+    fake_device = FakeDevice()
+    sut = MediaSwitch(fake_device, input_count = 4)
+    fake_device.failures_before_response = 3
+
+    with pytest.raises(TimeoutError):
+      sut.update()
+
   def test_selected_source_sends_switch_video_instruction(self):
     input_count = 16
     selected_source = 3

@@ -211,9 +211,9 @@ class TestTcpDevice:
         monkeypatch: pytest.MonkeyPatch
       ):
       caplog.set_level(logging.INFO)
-      instruction1 = Instruction(Command.QUERY_ACTIVE_INPUT)
-      instruction2 = Instruction(Command.SWITCH_VIDEO)
-      instruction3 = Instruction(Command.MUTE_BUZZER, True)
+      instruction1 = Instruction(Command.SWITCH_VIDEO)
+      instruction2 = Instruction(Command.MUTE_BUZZER, True)
+      instruction3 = Instruction(Command.LED_TIMEOUT_SECONDS, 10)
       instructions = [instruction1, instruction2, instruction3]
       fake_socket = self.stub_socket(monkeypatch)
       fake_socket.should_timeout = True
@@ -224,6 +224,41 @@ class TestTcpDevice:
       assert 'Timed out' in caplog.text
       assert fake_socket.send_count == 3
       assert len(result) == 0
+
+  def test_process_raises_when_status_query_times_out(self, monkeypatch: pytest.MonkeyPatch):
+    fake_socket = self.stub_socket(monkeypatch)
+    fake_socket.should_timeout = True
+    sut = self.create_device()
+
+    with pytest.raises(TimeoutError):
+      sut.process(Instruction(Command.QUERY_ACTIVE_INPUT))
+
+    assert fake_socket.was_closed
+
+  def test_process_raises_when_status_query_connection_closed(self, monkeypatch: pytest.MonkeyPatch):
+    fake_socket = self.stub_socket(monkeypatch)
+    fake_socket.response_bytes = b''
+    sut = self.create_device()
+
+    with pytest.raises(ConnectionError):
+      sut.process(Instruction(Command.QUERY_ACTIVE_INPUT))
+
+  def test_process_raises_when_status_query_connection_reset(self, monkeypatch: pytest.MonkeyPatch):
+    fake_socket = self.stub_socket(monkeypatch)
+    def reset(_):
+      raise ConnectionResetError
+    fake_socket.recv = reset
+    sut = self.create_device()
+
+    with pytest.raises(ConnectionResetError):
+      sut.process(Instruction(Command.QUERY_ACTIVE_INPUT))
+
+  def test_process_ignores_closed_connection_for_settings_commands(self, monkeypatch: pytest.MonkeyPatch):
+    fake_socket = self.stub_socket(monkeypatch)
+    fake_socket.response_bytes = b''
+    sut = self.create_device()
+
+    sut.process(Instruction(Command.MUTE_BUZZER, True))
     
   def test_process_returns_response_instructions(self, monkeypatch: pytest.MonkeyPatch):
     response_bytes = b'\xAA\xBB\x03\x11\x05\xEE'

@@ -46,6 +46,7 @@ class FakeDevice:
 
     self.response_index = 0
     self.process_count = 0
+    self.failures_before_response = 0
 
   def process(self, instructions: list[Instruction] | Instruction) -> list[Instruction]:
     try:
@@ -53,6 +54,9 @@ class FakeDevice:
     except TypeError:
       instructions = [instructions]
     self.process_count += 1
+    if self.failures_before_response > 0:
+      self.failures_before_response -= 1
+      raise TimeoutError
     self.processed_instructions.extend(instructions)
     response = []
     if len(self.response_instructions) > self.response_index:

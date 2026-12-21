@@ -193,8 +193,20 @@ class TcpDevice:
     conn = self._create_connection()
     try:
       for instruction in instructions:
-        result = self._execute_instruction(instruction, conn)
+        # A working switch always answers the status query, so a missing
+        # reply is a failure. Other commands may go unanswered.
+        require_response = instruction.id == Command.QUERY_ACTIVE_INPUT
+        try:
+          result = self._execute_instruction(instruction, conn, require_response)
+        except OSError:
+          if require_response:
+            raise
+          LOGGER.error('Failed communicating with device', exc_info=True)
+          break
         results.append(result)
+    except OSError as ex:
+      LOGGER.error('Failed communicating with device: %s', ex)
+      raise
     except Exception as ex:
       LOGGER.error('Failed communicating with device: %s', ex)
     finally:
@@ -215,7 +227,8 @@ class TcpDevice:
   def _execute_instruction(
       self,
       instruction: Instruction,
-      conn: socket.socket
+      conn: socket.socket,
+      require_response: bool = False
     ) -> list[Instruction]:
     req_bytes = Codec.encode(instruction)
     conn.send(req_bytes)
@@ -229,6 +242,8 @@ class TcpDevice:
       while bytes_received < Instruction.SIZE_BYTES:
         chunk = conn.recv(min(Instruction.SIZE_BYTES - bytes_received, Instruction.SIZE_BYTES))
         if chunk == b'':
+          if require_response:
+            raise ConnectionError('Device closed the connection without responding')
           instruction = Instruction(Command.NULL_RESPONSE)
           result.append(instruction)
           break
@@ -241,6 +256,8 @@ class TcpDevice:
         instruction = Codec.decode(resp_bytes)
         result.append(instruction)
     except TimeoutError:
+      if require_response:
+        raise
       LOGGER.info(
         'Timed out waiting for response. Ignoring, since device does not always send '
         'a response.'

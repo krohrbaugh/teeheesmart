@@ -5,6 +5,7 @@ from ..media_switch import MediaSwitch as MediaSwitchProtocol
 from .io import Command, Instruction, TcpDevice
 
 MAX_SUPPORTED_INPUTS = 16
+UPDATE_ATTEMPTS = 3 # A slow reply shouldn't fail an update
 
 class MediaSwitch(MediaSwitchProtocol):
   def __init__(self, device: TcpDevice, input_count: Optional[int] = None):
@@ -70,7 +71,20 @@ class MediaSwitch(MediaSwitchProtocol):
     self._process(instruction)
 
   def update(self) -> None:
-    self._process(self._update_instructions())
+    """
+    Reload state from the device.
+
+    Raises:
+      OSError: The device didn't answer the status query, after retrying.
+    """
+    for attempt in range(1, UPDATE_ATTEMPTS + 1):
+      try:
+        self._process(self._update_instructions())
+        return
+      except OSError as ex:
+        if attempt == UPDATE_ATTEMPTS:
+          raise
+        LOGGER.info('Status query failed (attempt %d): %s', attempt, ex)
 
   @property
   def selected_source(self) -> int:
