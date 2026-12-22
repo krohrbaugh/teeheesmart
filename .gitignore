@@ -1,6 +1,5 @@
 # Tooling
 .envrc
-.tool-versions
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
