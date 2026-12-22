@@ -11,11 +11,11 @@ integration.
 ```py
 from teeheesmart import get_media_switch
 
-device_url = '10.0.0.1'
+device_url = "10.0.0.1"
 media_switch = get_media_switch(device_url)
 
-media_switch.select_source(3) # Change to input 3
-media_switch.update() # Refreshes device state
+media_switch.select_source(3)  # Change to input 3
+media_switch.update()  # Refreshes device state
 ```
 
 See `src/teeheesmart/media_switch.py` for full `MediaSwitch` capabilities.
