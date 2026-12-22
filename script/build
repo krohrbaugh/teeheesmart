@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
+#
+# Build library distributable.
+#
 set -e
 set -o pipefail
 
-if [ -z ${PROJECT_ROOT} ]; then
-  PROJECT_ROOT="$(git rev-parse --show-toplevel)"
-fi
+PROJECT_DIR=$(git rev-parse --show-toplevel)
+cd "$PROJECT_DIR"
 
-cd "${PROJECT_ROOT}"
+# shellcheck source=scripts/shared/common.sh
+source "$PROJECT_DIR/script/shared/common.sh"
 
 # Clean build
 rm -rf dist/

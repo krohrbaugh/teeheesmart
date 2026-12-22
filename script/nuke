@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+#
+# Delete project environment.
+#
+set -e
+set -o pipefail
+
+PROJECT_DIR=$(git rev-parse --show-toplevel)
+cd "$PROJECT_DIR"
+
+# shellcheck source=scripts/shared/common.sh
+source "$PROJECT_DIR/script/shared/common.sh"
+
+# Destroy Python virtual environment
+if [ -d "$VENV_DIR" ]; then
+  if command -v deactivate >/dev/null 2>&1; then
+    deactivate
+  fi
+  rm -rf "$VENV_DIR"
+  echo "NOTE: Deleted virtual environment: $(basename "$VENV_DIR")"
+else
+  echo "WARN: No virtual environment detected; nothing deleted."
+fi

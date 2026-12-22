@@ -3,15 +3,15 @@
 # Setup project for development.
 #
 # NOTE: Does _not_ manage Python install or virtual environments; ensure
-# those are setup before running!
+# those are setup before running (script/bootstrap).
 #
 set -e
 set -o pipefail
 
-if [ -z ${PROJECT_ROOT} ]; then
-  PROJECT_ROOT="$(git rev-parse --show-toplevel)"
-fi
+PROJECT_DIR=$(git rev-parse --show-toplevel)
+cd "$PROJECT_DIR"
 
-cd "${PROJECT_ROOT}"
+# shellcheck source=scripts/shared/common.sh
+source "$PROJECT_DIR/script/shared/common.sh"
 
 pip install --upgrade -r requirements_dev.txt

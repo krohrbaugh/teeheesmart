@@ -58,68 +58,36 @@ opportunity or need to do so arise.
 
 ## Development workflow
 
-### Python environment
-
 Workflow scripts assume a working Python environment, including `pip`.
 
-Remember to be kind to yourself and use a virtual environment.
-
-```sh
-python3 -m venv env
-env/bin/activate
 ```
+# Bootstrap your Python virtual environment (.venv/)
+script/bootstrap
 
-### Setup
+# Activate virtual environment
+.venv/bin/activate
 
-Install development and runtime dependencies. This also installs the library as an
-editable path, so that it can be loaded in the REPL and `pytest`.
-
-```sh
+# Install Python dependencies
+#
+# Also installs the library as an editable path, so that it can be loaded in the
+# REPL and `pytest`.
 script/setup
-```
 
-### Tests
-
-Run unit tests:
-
-```sh
+# Run unit tests
 script/test
-```
 
-Tests can also be continuously run while developing with:
-
-```sh
+# Run unit tests and watch for changes
 ptw .
-```
 
-### Build
-
-To build distributables:
-
-```sh
+# Build distributable
+#
+# Build artifacts are placed in the `dist` directory.
 script/build
-```
 
-Build artifacts will be placed in the `dist` directory.
-
-### Publishing
-
-Build the distribution.
-
-```sh
+# Publish the library.
 script/build
-```
-
-Publish the library to TestPyPI.
-
-```sh
-script/publish_test
-```
-
-Publish the library to PyPI.
-
-```sh
-script/publish
+script/publish_test # => TestPyPI
+script/publish # => PyPI
 ```
 
 [ha]: https://www.home-assistant.io/
