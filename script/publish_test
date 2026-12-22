@@ -8,7 +8,7 @@ set -o pipefail
 PROJECT_DIR=$(git rev-parse --show-toplevel)
 cd "$PROJECT_DIR"
 
-# shellcheck source=scripts/shared/common.sh
+# shellcheck source=script/shared/common.sh
 source "$PROJECT_DIR/script/shared/common.sh"
 
 twine upload --repository testpypi dist/*

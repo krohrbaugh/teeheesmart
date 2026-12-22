@@ -11,7 +11,24 @@ set -o pipefail
 PROJECT_DIR=$(git rev-parse --show-toplevel)
 cd "$PROJECT_DIR"
 
-# shellcheck source=scripts/shared/common.sh
+# shellcheck source=script/shared/common.sh
 source "$PROJECT_DIR/script/shared/common.sh"
 
-pip install --upgrade -r requirements_dev.txt
+# Install common requirements (pip) first so any pip upgrade completes
+# before the rest of the dependencies are installed.
+python3 -m pip install --requirement requirements_common.txt
+python3 -m pip install --upgrade --requirement requirements_dev.txt
+
+# CI only needs the dependencies, not the git hooks.
+if [ -n "${CI:-}" ]; then
+  exit 0
+fi
+
+# Install git hooks defined in .pre-commit-config.yaml.
+# Respect custom hook directories, which pre-commit refuses to modify.
+if git config --get core.hooksPath >/dev/null; then
+  echo "Warning: Git core.hooksPath is configured. Skipping pre-commit install." >&2
+  exit 0
+fi
+
+pre-commit install
