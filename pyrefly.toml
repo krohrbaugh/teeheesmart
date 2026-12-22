@@ -1,0 +1,15 @@
+# Type checking configuration: https://pyrefly.org/en/docs/configuration/
+#
+# Without this file Pyrefly falls back to its `basic` preset, which skips
+# override checks. `strict` adds checks on top of the default, such as
+# requiring `@override` on overriding methods. Keep `python-version` at the
+# minimum Python version in pyproject.toml (requires-python).
+
+project-includes = ["src", "tests"]
+# `src` finds the library, and `.` lets tests import from each other
+search-path = ["src", "."]
+python-version = "3.14"
+preset = "strict"
+
+[errors]
+deprecated = "error"

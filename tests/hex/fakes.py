@@ -1,4 +1,6 @@
-from teeheesmart.hex.io import Instruction
+from typing import override
+
+from teeheesmart.hex.io import Instruction, TcpDevice, TcpEndpoint
 
 
 #
@@ -7,12 +9,12 @@ from teeheesmart.hex.io import Instruction
 class FakeSocket:
     FAKE_INSTRUCTION_BYTES = b"\xaa\xbb\x03\x11\x00\xee"
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.request_bytes: list[bytes] = []
         self.response_bytes: bytes = FakeSocket.FAKE_INSTRUCTION_BYTES
         self.response_buffer_size = 0
         self.response_index = 0
-        self.timeout = None
+        self.timeout: float | None = None
 
         self.should_timeout = False
 
@@ -30,8 +32,7 @@ class FakeSocket:
         self.response_buffer_size = bufsize
         if self.should_timeout:
             raise TimeoutError
-        else:
-            return self.response_bytes
+        return self.response_bytes
 
     def settimeout(self, value: float | None) -> None:
         self.timeout = value
@@ -41,36 +42,36 @@ class FakeSocket:
         self.was_closed = True
 
 
-class FakeDevice:
-    def __init__(self):
-        self.processed_instructions = []
-        self.response_instructions = []
+class FakeDevice(TcpDevice):
+    def __init__(self) -> None:
+        super().__init__(TcpEndpoint("fake.invalid"))
+        self.processed_instructions: list[Instruction] = []
+        self.response_instructions: list[list[Instruction]] = []
 
         self.response_index = 0
         self.process_count = 0
 
+    @override
     def process(
         self, instructions: list[Instruction] | Instruction
     ) -> list[Instruction]:
-        try:
-            _ = iter(instructions)
-        except TypeError:
+        if isinstance(instructions, Instruction):
             instructions = [instructions]
         self.process_count += 1
         self.processed_instructions.extend(instructions)
-        response = []
+        response: list[Instruction] = []
         if len(self.response_instructions) > self.response_index:
             response = self.response_instructions[self.response_index]
             self.response_index += 1
         return response
 
-    def clear_processed_instructions(self):
+    def clear_processed_instructions(self) -> None:
         self.processed_instructions = []
 
-    def clear_response_instructions(self):
+    def clear_response_instructions(self) -> None:
         self.response_instructions = []
         self.response_index = 0
 
-    def clear_instructions(self):
+    def clear_instructions(self) -> None:
         self.clear_processed_instructions()
         self.clear_response_instructions()

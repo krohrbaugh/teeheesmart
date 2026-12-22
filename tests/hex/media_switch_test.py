@@ -1,15 +1,13 @@
-from typing import Optional
-
 import pytest
 
 from teeheesmart.hex.io import Command, Instruction
 from teeheesmart.hex.media_switch import MediaSwitch
 
-from fakes import FakeDevice
+from .fakes import FakeDevice
 
 
 class TestMediaSwitch:
-    def test_initializes_state_from_device(self):
+    def test_initializes_state_from_device(self) -> None:
         input_count = 14
         output_count = 1
         selected_source = 3
@@ -29,7 +27,7 @@ class TestMediaSwitch:
         assert sut.output_count == output_count
         assert sut.selected_source == selected_source
 
-    def test_update_reloads_state_from_device(self):
+    def test_update_reloads_state_from_device(self) -> None:
         input_count = 16
         output_count = 1
         selected_source = 3
@@ -56,7 +54,7 @@ class TestMediaSwitch:
         assert sut.output_count == output_count
         assert sut.selected_source == selected_source2
 
-    def test_selected_source_sends_switch_video_instruction(self):
+    def test_selected_source_sends_switch_video_instruction(self) -> None:
         input_count = 16
         selected_source = 3
         fake_device = FakeDevice()
@@ -76,7 +74,7 @@ class TestMediaSwitch:
         assert sut.selected_source == selected_source
         assert fake_device.processed_instructions == expected
 
-    def test_selected_source_normalizes_negative_value_to_1(self):
+    def test_selected_source_normalizes_negative_value_to_1(self) -> None:
         input_count = 8
         selected_source = -5
         expected_source = 1
@@ -97,7 +95,7 @@ class TestMediaSwitch:
         assert sut.selected_source == expected_source
         assert fake_device.processed_instructions == expected
 
-    def test_selected_source_normalizes_sources_above_max_to_last_input(self):
+    def test_selected_source_normalizes_sources_above_max_to_last_input(self) -> None:
         input_count = 16
         initial_source = 3
         selected_source = 17
@@ -122,7 +120,7 @@ class TestMediaSwitch:
         assert sut.selected_source == expected_source
         assert fake_device.processed_instructions == expected
 
-    def test_detection_does_not_select_input_1_when_initial_input_unknown(self):
+    def test_detection_does_not_select_input_1_when_initial_input_unknown(self) -> None:
         input_count = 4
         expected_video_switches = list(range(16, input_count - 1, -1))
         fake_device = FakeDevice()
@@ -142,16 +140,17 @@ class TestMediaSwitch:
         ]
         assert actual_video_switches == expected_video_switches
 
-    def test_known_input_count_skips_detection(self):
+    def test_known_input_count_skips_detection(self) -> None:
+        input_count = 8
         selected_source = 3
         fake_device = FakeDevice()
         fake_device.response_instructions = [
             [Instruction(Command.CURRENT_ACTIVE_INPUT, selected_source - 1)],
         ]
 
-        sut = MediaSwitch(fake_device, input_count=8)
+        sut = MediaSwitch(fake_device, input_count=input_count)
 
-        assert sut.input_count == 8
+        assert sut.input_count == input_count
         assert sut.selected_source == selected_source
         # Only the status query; no SWITCH_VIDEO probing
         assert fake_device.processed_instructions == [
@@ -159,11 +158,9 @@ class TestMediaSwitch:
         ]
 
     @pytest.mark.parametrize("input_count", [0, 17, -1])
-    def test_invalid_input_count_raises(self, input_count: int):
-        with pytest.raises(ValueError):
+    def test_invalid_input_count_raises(self, input_count: int) -> None:
+        with pytest.raises(ValueError, match="input_count must be between"):
             MediaSwitch(FakeDevice(), input_count=input_count)
 
-    def create_media_switch(
-        self, device=FakeDevice()
-    ) -> tuple[MediaSwitch, FakeDevice]:
+    def create_media_switch(self, device: FakeDevice) -> tuple[MediaSwitch, FakeDevice]:
         return (MediaSwitch(device), device)

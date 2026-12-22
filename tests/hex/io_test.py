@@ -1,29 +1,30 @@
 import logging
-import pytest
 import random
 import socket
 
+import pytest
+
 from teeheesmart.hex.io import (
+    _VALID_RANGE,
+    Codec,
     Command,
     Instruction,
-    Codec,
     TcpDevice,
     TcpEndpoint,
-    _VALID_RANGE,
 )
 
-from fakes import FakeSocket
+from .fakes import FakeSocket
 
 
 class TestCommand:
-    def test_is_supported_returns_true_for_known_command_id(self):
+    def test_is_supported_returns_true_for_known_command_id(self) -> None:
         valid_cmd = gen_valid_cmd()
 
         result = Command.is_supported(valid_cmd)
 
         assert result is True
 
-    def test_is_supported_returns_false_for_unknown_command_id(self):
+    def test_is_supported_returns_false_for_unknown_command_id(self) -> None:
         invalid_cmd_id = gen_invalid_cmd_id()
 
         result = Command.is_supported(invalid_cmd_id)
@@ -32,35 +33,35 @@ class TestCommand:
 
 
 class TestInstruction:
-    def test_name_returns_command_name_for_supported_commands(self):
+    def test_name_returns_command_name_for_supported_commands(self) -> None:
         valid_cmd = gen_valid_cmd()
 
         result = Instruction(valid_cmd)
 
         assert result.name == valid_cmd.name
 
-    def test_name_returns_unsupported_for_unsupported_commands(self):
+    def test_name_returns_unsupported_for_unsupported_commands(self) -> None:
         invalid_cmd_id = gen_invalid_cmd_id()
 
         result = Instruction(invalid_cmd_id)
 
         assert result.name == Instruction.UNSUPPORTED_COMMAND_NAME
 
-    def test_id_returns_command_id_for_supported_commands(self):
+    def test_id_returns_command_id_for_supported_commands(self) -> None:
         valid_cmd = gen_valid_cmd()
 
         result = Instruction(valid_cmd)
 
         assert result.id == valid_cmd.value
 
-    def test_id_returns_unsupported_command_id_for_unsupported_commands(self):
+    def test_id_returns_unsupported_command_id_for_unsupported_commands(self) -> None:
         invalid_cmd_id = gen_invalid_cmd_id()
 
         result = Instruction(invalid_cmd_id)
 
         assert result.id == invalid_cmd_id
 
-    def test_data_value_returns_value_when_valid(self):
+    def test_data_value_returns_value_when_valid(self) -> None:
         valid_cmd = gen_valid_cmd()
         data_value = gen_valid_io_value()
 
@@ -68,14 +69,14 @@ class TestInstruction:
 
         assert result.data_value == data_value
 
-    def test_data_value_raises_exception_when_invalid(self):
+    def test_data_value_raises_exception_when_invalid(self) -> None:
         valid_cmd = gen_valid_cmd()
         data_value = gen_invalid_io_value()
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="Valid values are between"):
             Instruction(valid_cmd, data_value)
 
-    def test_frame_returns_list_of_data(self):
+    def test_frame_returns_list_of_data(self) -> None:
         valid_cmd = gen_valid_cmd()
         data_value = gen_valid_io_value()
         expected = [0xAA, 0xBB, 0x03, valid_cmd, data_value, 0xEE]
@@ -87,7 +88,7 @@ class TestInstruction:
 
 
 class TestCodec:
-    def test_encode_generates_valid_bytes(self):
+    def test_encode_generates_valid_bytes(self) -> None:
         expected = b"\xaa\xbb\x03\x10\x00\xee"
         cmd = Instruction(Command.QUERY_ACTIVE_INPUT)
 
@@ -95,7 +96,7 @@ class TestCodec:
 
         assert result == expected
 
-    def test_decode_hydrates_from_bytes(self):
+    def test_decode_hydrates_from_bytes(self) -> None:
         req_bytes = b"\xaa\xbb\x03\x11\x03\xee"
         expected = Instruction(Command.CURRENT_ACTIVE_INPUT, 3)
 
@@ -103,60 +104,60 @@ class TestCodec:
 
         assert result == expected
 
-    def test_decode_encode_returns_starting_value(self):
-        input = b"\xaa\xbb\x03\x01\x01\xee"
-        cmd = Codec.decode(input)
+    def test_decode_encode_returns_starting_value(self) -> None:
+        data = b"\xaa\xbb\x03\x01\x01\xee"
+        cmd = Codec.decode(data)
 
         result = Codec.encode(cmd)
 
-        assert result == input
+        assert result == data
 
-    def test_encode_decode_returns_starting_value(self):
-        input = Instruction(Command.QUERY_ACTIVE_INPUT)
-        req_bytes = Codec.encode(input)
+    def test_encode_decode_returns_starting_value(self) -> None:
+        instruction = Instruction(Command.QUERY_ACTIVE_INPUT)
+        req_bytes = Codec.encode(instruction)
 
         result = Codec.decode(req_bytes)
 
-        assert result == input
+        assert result == instruction
 
 
 class TestTcpEndpoint:
     _host = "localhost"
 
-    def test_host_returns_specified_value(self):
+    def test_host_returns_specified_value(self) -> None:
         expected = self._host
 
         sut = TcpEndpoint(expected)
 
         assert sut.host == expected
 
-    def test_port_returns_specified_value_when_provided(self):
+    def test_port_returns_specified_value_when_provided(self) -> None:
         expected = gen_port()
 
         sut = TcpEndpoint(self._host, expected)
 
         assert sut.port == expected
 
-    def test_port_returns_default_value_when_not_provided(self):
+    def test_port_returns_default_value_when_not_provided(self) -> None:
         port = None
 
         sut = TcpEndpoint(self._host, port)
 
         assert sut.port == TcpEndpoint.DEFAULT_PORT
 
-    def test_timeout_returns_specified_value_when_provided(self):
+    def test_timeout_returns_specified_value_when_provided(self) -> None:
         expected = 0.5
 
         sut = TcpEndpoint(self._host, gen_port(), expected)
 
         assert sut.timeout_sec == expected
 
-    def test_timeout_returns_none_when_none_provided(self):
+    def test_timeout_returns_none_when_none_provided(self) -> None:
         sut = TcpEndpoint(self._host, gen_port(), None)
 
         assert sut.timeout_sec is None
 
-    def test_timeout_returns_default_when_elided(self):
+    def test_timeout_returns_default_when_elided(self) -> None:
         sut = TcpEndpoint(self._host, gen_port())
 
         assert sut.timeout_sec == TcpEndpoint.DEFAULT_TIMEOUT_SEC
@@ -165,16 +166,18 @@ class TestTcpEndpoint:
 class TestTcpDevice:
     def test_creates_connection_using_specified_endpoint_details(
         self, monkeypatch: pytest.MonkeyPatch
-    ):
+    ) -> None:
         expected_host = "10.0.0.1"
         expected_port = 1337
         expected_timeout = 0.101
-        captured_host = False
-        captured_port = False
-        captured_connect_timeout = None
+        captured_host: str | None = None
+        captured_port: int | None = None
+        captured_connect_timeout: float | None = None
         fake_socket = FakeSocket()
 
-        def capture_create_connection(host_port_tuple, timeout=None):
+        def capture_create_connection(
+            host_port_tuple: tuple[str, int], timeout: float | None = None
+        ) -> FakeSocket:
             nonlocal captured_host, captured_port, captured_connect_timeout
             captured_host = host_port_tuple[0]
             captured_port = host_port_tuple[1]
@@ -194,7 +197,7 @@ class TestTcpDevice:
 
     def test_process_dispatches_single_instruction(
         self, monkeypatch: pytest.MonkeyPatch
-    ):
+    ) -> None:
         instruction = Instruction(Command.QUERY_ACTIVE_INPUT)
         expected_bytes = Codec.encode(instruction)
         fake_socket = self.stub_socket(monkeypatch)
@@ -206,12 +209,12 @@ class TestTcpDevice:
 
     def test_process_dispatches_multiple_instruction(
         self, monkeypatch: pytest.MonkeyPatch
-    ):
+    ) -> None:
         instruction1 = Instruction(Command.QUERY_ACTIVE_INPUT)
         expected_bytes1 = Codec.encode(instruction1)
         instruction2 = Instruction(Command.SWITCH_VIDEO, 1)
         expected_bytes2 = Codec.encode(instruction2)
-        instruction3 = Instruction(Command.MUTE_BUZZER, True)
+        instruction3 = Instruction(Command.MUTE_BUZZER, data_value=True)
         expected_bytes3 = Codec.encode(instruction3)
         instructions = [instruction1, instruction2, instruction3]
         fake_socket = self.stub_socket(monkeypatch)
@@ -219,18 +222,18 @@ class TestTcpDevice:
 
         sut.process(instructions)
 
-        assert fake_socket.send_count == 3
+        assert fake_socket.send_count == len(instructions)
         assert fake_socket.request_bytes[0] == expected_bytes1
         assert fake_socket.request_bytes[1] == expected_bytes2
         assert fake_socket.request_bytes[2] == expected_bytes3
 
     def test_process_continues_without_erroring_when_no_response_received(
         self, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
-    ):
+    ) -> None:
         caplog.set_level(logging.INFO)
         instruction1 = Instruction(Command.QUERY_ACTIVE_INPUT)
         instruction2 = Instruction(Command.SWITCH_VIDEO)
-        instruction3 = Instruction(Command.MUTE_BUZZER, True)
+        instruction3 = Instruction(Command.MUTE_BUZZER, data_value=True)
         instructions = [instruction1, instruction2, instruction3]
         fake_socket = self.stub_socket(monkeypatch)
         fake_socket.should_timeout = True
@@ -239,12 +242,12 @@ class TestTcpDevice:
         result = sut.process(instructions)
 
         assert "Timed out" in caplog.text
-        assert fake_socket.send_count == 3
+        assert fake_socket.send_count == len(instructions)
         assert len(result) == 0
 
     def test_process_returns_response_instructions(
         self, monkeypatch: pytest.MonkeyPatch
-    ):
+    ) -> None:
         response_bytes = b"\xaa\xbb\x03\x11\x05\xee"
         instruction = Instruction(Command.QUERY_ACTIVE_INPUT)
         expected_results = [
@@ -260,7 +263,7 @@ class TestTcpDevice:
 
     def test_process_closes_connection_when_complete(
         self, monkeypatch: pytest.MonkeyPatch
-    ):
+    ) -> None:
         instruction = Instruction(Command.QUERY_ACTIVE_INPUT)
         fake_socket = self.stub_socket(monkeypatch)
         sut = self.create_device()
@@ -271,32 +274,36 @@ class TestTcpDevice:
 
     def stub_socket(self, patch: pytest.MonkeyPatch) -> FakeSocket:
         fake_socket = FakeSocket()
-        patch.setattr(socket, "create_connection", lambda *_, **__: fake_socket)
+
+        def create_connection(*_: object, **__: object) -> FakeSocket:
+            return fake_socket
+
+        patch.setattr(socket, "create_connection", create_connection)
         return fake_socket
 
-    def create_device(self, endpoint: TcpEndpoint = TcpEndpoint("localhost")):
-        return TcpDevice(endpoint)
+    def create_device(self) -> TcpDevice:
+        return TcpDevice(TcpEndpoint("localhost"))
 
 
 #
 # Helpers
 #
-def gen_invalid_cmd_id(rand=random) -> int:
-    return rand.randrange(64, 128)
+def gen_invalid_cmd_id() -> int:
+    return random.randrange(64, 128)
 
 
-def gen_valid_cmd(rand=random) -> Command:
+def gen_valid_cmd() -> Command:
     return random.choice(list(Command))
 
 
-def gen_valid_io_value(rand=random) -> int:
-    return rand.choice(_VALID_RANGE)
+def gen_valid_io_value() -> int:
+    return random.choice(_VALID_RANGE)
 
 
-def gen_invalid_io_value(rand=random) -> int:
+def gen_invalid_io_value() -> int:
     max_valid = _VALID_RANGE.stop
-    return rand.randrange(max_valid, max_valid + 100)
+    return random.randrange(max_valid, max_valid + 100)
 
 
-def gen_port(rand=random) -> int:
-    return rand.randrange(49152, 65535)
+def gen_port() -> int:
+    return random.randrange(49152, 65535)

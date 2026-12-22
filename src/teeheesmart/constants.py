@@ -1,6 +1,8 @@
-from logging import getLogger as get_logger
+"""Constants shared across the library."""
 
-LOGGER = get_logger(__package__)
+from logging import getLogger
+
+LOGGER = getLogger(__package__)
 
 PROTOCOL_HEX = "hex"
 SCHEME_TCP = "tcp"

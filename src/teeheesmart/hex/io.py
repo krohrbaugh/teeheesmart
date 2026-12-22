@@ -1,18 +1,19 @@
+"""Hex protocol instructions, and the TCP connection that carries them."""
+
 import itertools
 import socket
-
-from ..constants import LOGGER
 from enum import IntEnum, unique
-from typing import Optional
+from typing import override
+
+from teeheesmart.constants import LOGGER
 
 
 @unique
 class Command(IntEnum):
-    """
-    Enumerates the supported Hex commands
-    """
+    """Enumerates the supported Hex commands."""
 
-    # See https://support.tesmart.com/hc/en-us/article_attachments/27716605047961 for command documentation
+    # Command documentation:
+    # https://support.tesmart.com/hc/en-us/article_attachments/27716605047961
     NULL_RESPONSE = 0
     SWITCH_VIDEO = 1
     MUTE_BUZZER = 2
@@ -23,7 +24,8 @@ class Command(IntEnum):
 
     @classmethod
     def is_supported(cls, cmd_id: int) -> bool:
-        return cmd_id in iter(Command)
+        """Return whether the command ID is one that the library supports."""
+        return cmd_id in cls
 
 
 # Validation rules: limit I/O values to one byte
@@ -32,22 +34,20 @@ _VALUE_MAX = 255  # Only 8 bits available for data transport
 _VALID_RANGE: range = range(_VALUE_MIN, _VALUE_MAX)
 
 
-def _validated_value(maybe_value: Optional[int], default_value: int = 0) -> int:
+def _validated_value(maybe_value: int | None, default_value: int = 0) -> int:
     if maybe_value is None:
         return default_value
     if maybe_value not in _VALID_RANGE:
-        raise ValueError(
+        msg = (
             f"Valid values are between {_VALUE_MIN} and {_VALUE_MAX - 1}, "
             f"inclusive. Received: {maybe_value}"
         )
-    else:
-        return maybe_value
+        raise ValueError(msg)
+    return maybe_value
 
 
 class Instruction:
-    """
-    Encapsulates a fully-formed Hex instruction
-    """
+    """Encapsulates a fully-formed Hex instruction."""
 
     # Default name for unsupported/unrecognized commands
     UNSUPPORTED_COMMAND_NAME: str = "UNSUPPORTED"
@@ -55,70 +55,82 @@ class Instruction:
     # Hex uses 6-byte instructions
     SIZE_BYTES: int = 6
 
-    def __init__(self, cmd: int, data_value: Optional[int] = None):
-        if Command.is_supported(cmd):
-            self._command = Command(cmd)
-            self._unsupported_command_id = None
-        else:
-            self._command = None
-            self._unsupported_command_id = cmd
+    def __init__(self, cmd: int, data_value: int | None = None) -> None:
+        """
+        Create instruction from a command ID and its data value.
 
+        Command IDs that the library doesn't support are accepted, so that any
+        response from the device can be represented.
+        """
+        self._command = Command(cmd) if Command.is_supported(cmd) else None
+        self._id = cmd if self._command is None else self._command.value
         self._data_value = _validated_value(data_value)
 
     @property
     def id(self) -> int:
-        if self._command is not None:
-            return self._command.value
-        else:
-            return self._unsupported_command_id
+        """Command ID."""
+        return self._id
 
     @property
     def name(self) -> str:
+        """Command name, or `UNSUPPORTED_COMMAND_NAME` if it isn't supported."""
         if self._command is not None:
             return self._command.name
-        else:
-            return Instruction.UNSUPPORTED_COMMAND_NAME
+        return Instruction.UNSUPPORTED_COMMAND_NAME
 
     @property
     def data_value(self) -> int:
+        """Value sent with the command."""
         return self._data_value
 
     @property
     def is_supported(self) -> bool:
+        """Whether the library supports the command."""
         return self._command is not None
 
     @property
     def frame(self) -> list[int]:
+        """Instruction as the list of byte values sent over the wire."""
         return [0xAA, 0xBB, 0x03, self.id, self.data_value, 0xEE]
 
+    @override
     def __str__(self) -> str:
-        return f"<Instruction id: {self.id} name: {self.name} data_value: {self.data_value}>"
+        """Return a readable description of the instruction."""
+        return (
+            f"<Instruction id: {self.id} name: {self.name} "
+            f"data_value: {self.data_value}>"
+        )
 
+    @override
     def __repr__(self) -> str:
+        """Return a compact description of the instruction for debugging."""
         return f"Instruction<{self.name}>({self.id}, {self.data_value})"
 
-    def __eq__(self, other):
+    @override
+    def __eq__(self, other: object) -> bool:
+        """Return whether both instructions have the same command and value."""
         if not isinstance(other, Instruction):
             return NotImplemented
         return self.frame == other.frame
 
+    @override
+    def __hash__(self) -> int:
+        """Return a hash that matches equality."""
+        return hash((self.id, self.data_value))
+
 
 class Codec:
-    """
-    Bidirectionally converts between Instruction and bytes
-    """
+    """Bidirectionally converts between Instruction and bytes."""
 
     @classmethod
     def encode(cls, instruction: Instruction) -> bytes:
-        msg = cls._encode_message(instruction)
-        data = bytes(msg)
-        return data
+        """Convert an instruction to the bytes to send."""
+        return bytes(cls._encode_message(instruction))
 
     @classmethod
     def decode(cls, data: bytes) -> Instruction:
-        frame = cls._decode_message(data)
-        cmd = Instruction(*frame)
-        return cmd
+        """Convert received bytes to an instruction."""
+        return Instruction(*cls._decode_message(data))
 
     @classmethod
     def _encode_message(cls, instruction: Instruction) -> list[int]:
@@ -126,14 +138,12 @@ class Codec:
 
     @classmethod
     def _decode_message(cls, data: bytes) -> list[int]:
-        _, _, _, cmd_id, data_value, _ = [byte for byte in data]
+        _, _, _, cmd_id, data_value, _ = data
         return [cmd_id, data_value]
 
 
 class TcpEndpoint:
-    """
-    Hex Protocol TCP endpoint location details
-    """
+    """Hex Protocol TCP endpoint location details."""
 
     DEFAULT_PORT: int = 5000
     DEFAULT_TIMEOUT_SEC: float = 0.250
@@ -141,9 +151,19 @@ class TcpEndpoint:
     def __init__(
         self,
         host: str,
-        port: Optional[int] = None,
-        timeout_sec: Optional[float] = DEFAULT_TIMEOUT_SEC,
-    ):
+        port: int | None = None,
+        timeout_sec: float | None = DEFAULT_TIMEOUT_SEC,
+    ) -> None:
+        """
+        Create endpoint for the device at the specified host.
+
+        Args:
+          host (str): Host name or IP address of the device.
+          port (int | None): TCP port. Default: None, which uses `DEFAULT_PORT`.
+          timeout_sec (float | None): Timeout, in seconds, for connecting and for
+            each response. None waits indefinitely.
+
+        """
         self._host = host
         if port is None:
             self._port = TcpEndpoint.DEFAULT_PORT
@@ -153,51 +173,51 @@ class TcpEndpoint:
 
     @property
     def host(self) -> str:
+        """Host name or IP address of the device."""
         return self._host
 
     @property
     def port(self) -> int:
+        """TCP port of the device."""
         return self._port
 
     @property
-    def timeout_sec(self) -> Optional[float]:
+    def timeout_sec(self) -> float | None:
+        """Timeout, in seconds, or None to wait indefinitely."""
         return self._timeout_sec
 
 
 class TcpDevice:
-    """
-    Manages TCP I/O for a specific Hex Protocol-based device
-    """
+    """Manages TCP I/O for a specific Hex Protocol-based device."""
 
     def __init__(
         self,
         endpoint: TcpEndpoint,
-    ):
+    ) -> None:
+        """Create device that is reached at the specified endpoint."""
         self._endpoint = endpoint
 
     def process(
         self, instructions: list[Instruction] | Instruction
     ) -> list[Instruction]:
-        try:
-            _ = iter(instructions)
-        except TypeError:
+        """Send instructions to the device and return its responses."""
+        if isinstance(instructions, Instruction):
             # Single instruction provided; wrap it.
             instructions = [instructions]
-        results = []
+        results: list[list[Instruction]] = []
 
         conn = self._create_connection()
         try:
             for instruction in instructions:
                 result = self._execute_instruction(instruction, conn)
                 results.append(result)
-        except Exception as ex:
+        except Exception as ex:  # noqa: BLE001
             LOGGER.error("Failed communicating with device: %s", ex)
         finally:
             conn.close()
 
         # Results is a list of lists, so flatten before returning
-        flat_results = list(itertools.chain.from_iterable(results))
-        return flat_results
+        return list(itertools.chain.from_iterable(results))
 
     def _create_connection(self) -> socket.socket:
         conn = socket.create_connection(
@@ -227,9 +247,8 @@ class TcpDevice:
                     instruction = Instruction(Command.NULL_RESPONSE)
                     result.append(instruction)
                     break
-                else:
-                    chunks.append(chunk)
-                    bytes_received = bytes_received + len(chunk)
+                chunks.append(chunk)
+                bytes_received = bytes_received + len(chunk)
 
             if bytes_received == Instruction.SIZE_BYTES:
                 resp_bytes = b"".join(chunks)
@@ -237,8 +256,8 @@ class TcpDevice:
                 result.append(instruction)
         except TimeoutError:
             LOGGER.info(
-                "Timed out waiting for response. Ignoring, since device does not always send "
-                "a response."
+                "Timed out waiting for response. Ignoring, since device does not "
+                "always send a response."
             )
 
         return result

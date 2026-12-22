@@ -1,22 +1,20 @@
-"""TESmart HDMI switch control library"""
-
-from typing import Optional
+"""TESmart HDMI switch control library."""
 
 from .constants import PROTOCOL_HEX, SCHEME_TCP
-from .url_parser import parse_url
-from .media_switch import MediaSwitch
-
 from .hex import get_tcp_media_switch
+from .media_switch import MediaSwitch
+from .url_parser import parse_url
+
+__all__ = ["MediaSwitch", "get_media_switch"]
 
 
 def get_media_switch(
     url: str,
-    timeout_sec: Optional[float] = None,
-    input_count: Optional[int] = None,
+    timeout_sec: float | None = None,
+    input_count: int | None = None,
 ) -> MediaSwitch:
     """
-    Create media switch representation whose state can be accessed via the specified
-    URL.
+    Create media switch representation for the device at the specified URL.
 
     Currently supported:
       + Schemes:
@@ -33,7 +31,7 @@ def get_media_switch(
       The URL takes the form of `<scheme>://<host>:<port>#<protocol>` with all
       but the host being optional.
 
-      Examples:
+      For example:
         + 10.0.0.1 ->
             Scheme: tcp, Host: 10.0.0.1, Port: 5000, Protocol: hex
         + localhost:1337 ->
@@ -49,10 +47,10 @@ def get_media_switch(
 
     Args:
       url (str): The URL at which the device state can be accessed.
-      timeout_sec (Optional[float]): Timeout, in seconds, to use when communicating
+      timeout_sec (float | None): Timeout, in seconds, to use when communicating
         with the device. Default: None, which allows the underlying protocol driver
         to determine.
-      input_count (Optional[int]): Number of inputs on the device, if known.
+      input_count (int | None): Number of inputs on the device, if known.
         Default: None, which detects it by selecting inputs from the highest
         down, switching the connected displays while it runs. Pass the value
         from an earlier `MediaSwitch.input_count` to skip detection.
@@ -60,6 +58,7 @@ def get_media_switch(
     Returns:
       MediaSwitch: Representation of the media switch device, including methods for
         controlling it (e.g., selecting sources.)
+
     """
     endpoint = parse_url(url)
     if endpoint.protocol == PROTOCOL_HEX and endpoint.scheme == SCHEME_TCP:
@@ -69,5 +68,5 @@ def get_media_switch(
             timeout_sec=timeout_sec,
             input_count=input_count,
         )
-    else:
-        raise ValueError(f"Unsupported url specified: {url}")
+    msg = f"Unsupported url specified: {url}"
+    raise ValueError(msg)
