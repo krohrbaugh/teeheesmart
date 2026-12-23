@@ -5,7 +5,6 @@ build==1.6.1
 pre-commit==4.7.0
 pytest==9.2.0
 pytest-watcher==0.6.3
-twine==7.0.0
 
 # Adds the library itself as an editable path, allowing for module name resolution
 # in REPL and pytest, without manually setting PYTHONPATH.
