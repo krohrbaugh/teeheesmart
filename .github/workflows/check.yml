@@ -61,6 +61,9 @@ jobs:
       - name: Install requirements
         run: script/setup
 
+      - name: Check Python version settings
+        run: python3 tools/check_python_version.py
+
       - name: Type check
         run: python3 -m pyrefly check
 
