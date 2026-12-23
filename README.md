@@ -59,14 +59,13 @@ If the switch or network is slower than that, pass a longer `timeout_sec`:
 media_switch = get_media_switch(device_url, timeout_sec=1.0)
 ```
 
-A longer timeout also makes these slower, since they wait for replies that never
-come:
+A longer timeout also makes input detection slower, since it takes the whole timeout
+for each missing input that it tries. For an 8-input switch, that's about 2 seconds by
+default, and 9 seconds with a timeout of 1 second.
 
-- `set_buzzer()` and `set_led_timeout()` always take the whole timeout, because
-  switches never confirm these settings.
-- Input detection takes the whole timeout for each missing input that it tries. For
-  an 8-input switch, that's about 2 seconds by default, and 9 seconds with a timeout
-  of 1 second.
+Switches never reply to `set_buzzer()` and `set_led_timeout()`, so these only use the
+timeout to connect. After sending, they always wait 0.05 seconds, to notice if the
+connection fails.
 
 ### Errors
 
@@ -83,9 +82,9 @@ except OSError as error:
 - `update()`, and creating a media switch, raise if the switch doesn't answer after
   three tries.
 - `select_source()` raises if the switch didn't change to the input.
-- `set_buzzer()` and `set_led_timeout()` only raise if the connection
-  fails. Switches never confirm these settings, so there's no way to tell whether they
-  were applied.
+- `set_buzzer()` and `set_led_timeout()` only raise if the connection fails before
+  their short wait ends. Switches never confirm these settings, so there's no way to
+  tell whether they were applied.
 
 Values that aren't valid raise a `ValueError` instead, and nothing is sent to the
 switch. For example, `select_source()` only accepts inputs from 1 to

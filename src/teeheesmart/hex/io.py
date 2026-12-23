@@ -3,9 +3,12 @@
 import contextlib
 import socket
 from enum import IntEnum, unique
-from typing import override
+from typing import TYPE_CHECKING, override
 
 from teeheesmart._constants import LOGGER
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 
 @unique
@@ -207,7 +210,17 @@ class ConnectionLostError(ConnectionError):
 
 
 class TcpDevice:
-    """Manages TCP I/O for a specific Hex Protocol-based device."""
+    """
+    Manages TCP I/O for a specific Hex Protocol-based device.
+
+    Each call uses its own connection, so a late response can't be mistaken for
+    the response to a later instruction.
+    """
+
+    # Time to keep the connection open after sending an instruction that the
+    # device never responds to. It's how a lost connection is noticed, since
+    # sending succeeds before the device has received anything.
+    SEND_WAIT_SEC: float = 0.050
 
     def __init__(
         self,
@@ -220,29 +233,19 @@ class TcpDevice:
         """
         Send an instruction to the device and return its response.
 
-        Each call uses its own connection, so a late response can't be mistaken
-        for the response to a later instruction.
-
         Returns:
           Instruction | None: The device's response, or None if it didn't send a
             valid one in time. That isn't always a failure: the device never
-            responds to settings, or to a request for an input it doesn't have.
+            responds to a request for an input it doesn't have.
 
         Raises:
           ConnectionLostError: The connection failed after it was opened.
           OSError: Connecting to the device failed.
 
         """
-        with contextlib.closing(self._create_connection()) as conn:
-            try:
-                conn.sendall(Codec.encode(instruction))
-                data = self._receive(conn)
-            except OSError as ex:
-                msg = (
-                    f"Lost connection to {self._endpoint.host}:{self._endpoint.port} "
-                    f"while sending {instruction.name}: {ex}"
-                )
-                raise ConnectionLostError(msg) from ex
+        with self._connection_for(instruction) as conn:
+            conn.sendall(Codec.encode(instruction))
+            data = self._receive(conn)
 
         if data is None:
             LOGGER.debug("No response to %s", instruction)
@@ -252,6 +255,38 @@ class TcpDevice:
         except ValueError as ex:
             LOGGER.warning("Ignored invalid response to %s: %s", instruction, ex)
             return None
+
+    def send(self, instruction: Instruction) -> None:
+        """
+        Send an instruction that the device never responds to, such as a setting.
+
+        This waits for `SEND_WAIT_SEC` after sending, whatever the endpoint's
+        timeout is. No error doesn't mean that the device applied the instruction.
+
+        Raises:
+          ConnectionLostError: The connection failed while sending, or during the
+            wait. A later failure isn't noticed.
+          OSError: Connecting to the device failed.
+
+        """
+        with self._connection_for(instruction) as conn:
+            conn.sendall(Codec.encode(instruction))
+            conn.settimeout(self.SEND_WAIT_SEC)
+            with contextlib.suppress(TimeoutError):
+                self._receive_chunk(conn, Instruction.SIZE_BYTES)
+
+    @contextlib.contextmanager
+    def _connection_for(self, instruction: Instruction) -> Generator[socket.socket]:
+        """Open a connection, and raise a `ConnectionLostError` if it then fails."""
+        with contextlib.closing(self._create_connection()) as conn:
+            try:
+                yield conn
+            except OSError as ex:
+                msg = (
+                    f"Lost connection to {self._endpoint.host}:{self._endpoint.port} "
+                    f"while sending {instruction.name}: {ex}"
+                )
+                raise ConnectionLostError(msg) from ex
 
     def _create_connection(self) -> socket.socket:
         conn = socket.create_connection(
@@ -267,11 +302,16 @@ class TcpDevice:
         # Responses can arrive in pieces
         while len(data) < Instruction.SIZE_BYTES:
             try:
-                chunk = conn.recv(Instruction.SIZE_BYTES - len(data))
+                data += self._receive_chunk(conn, Instruction.SIZE_BYTES - len(data))
             except TimeoutError:
                 return None
-            if not chunk:
-                msg = "the device closed the connection"
-                raise ConnectionAbortedError(msg)
-            data += chunk
         return data
+
+    @staticmethod
+    def _receive_chunk(conn: socket.socket, max_bytes: int) -> bytes:
+        """Return the next bytes to arrive, or raise if the device disconnects."""
+        chunk = conn.recv(max_bytes)
+        if not chunk:
+            msg = "the device closed the connection"
+            raise ConnectionAbortedError(msg)
+        return chunk

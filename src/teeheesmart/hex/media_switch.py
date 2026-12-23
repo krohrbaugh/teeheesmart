@@ -88,8 +88,7 @@ class MediaSwitch(MediaSwitchProtocol):
         """
         # Callers without type checking can pass anything, which this rejects
         value = BUZZER_VALUES[Buzzer(buzzer)]
-        instruction = Instruction(Command.MUTE_BUZZER, value)
-        self._device.process(instruction)
+        self._device.send(Instruction(Command.MUTE_BUZZER, value))
 
     @override
     def set_led_timeout(self, led_timeout: LedTimeout) -> None:
@@ -108,8 +107,7 @@ class MediaSwitch(MediaSwitchProtocol):
         """
         # Callers without type checking can pass anything, which this rejects
         seconds = LedTimeout(led_timeout).value
-        instruction = Instruction(Command.LED_TIMEOUT_SECONDS, seconds)
-        self._device.process(instruction)
+        self._device.send(Instruction(Command.LED_TIMEOUT_SECONDS, seconds))
 
     @override
     def update(self) -> None:
