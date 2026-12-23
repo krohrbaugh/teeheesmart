@@ -1,16 +1,9 @@
 """Interface that every media switch implements."""
 
-from enum import Enum, unique
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
-
-@unique
-class LedTimeout(Enum):
-    """How long a switch's LEDs stay on, with values in seconds."""
-
-    NEVER = 0  # Never time out, so the LEDs stay on permanently
-    SECONDS_10 = 10
-    SECONDS_30 = 30
+if TYPE_CHECKING:
+    from .const import LedTimeout
 
 
 class MediaSwitch(Protocol):

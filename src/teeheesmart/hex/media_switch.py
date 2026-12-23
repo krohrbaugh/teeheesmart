@@ -2,8 +2,8 @@
 
 from typing import override
 
+from teeheesmart.const import LedTimeout
 from teeheesmart.constants import LOGGER
-from teeheesmart.media_switch import LedTimeout
 from teeheesmart.media_switch import MediaSwitch as MediaSwitchProtocol
 
 from .io import Command, ConnectionLostError, Instruction, TcpDevice
