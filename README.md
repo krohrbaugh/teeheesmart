@@ -1,12 +1,21 @@
 # teeheesmart
 
 Python library for controlling a [TESmart][tesmart] media switch over a TCP
-connection using their un-named [Hex protocol][hex].
+connection using their un-named Hex protocol, which TESmart documents separately for
+[16x1][hex-16x1] and [8x1][hex-8x1] switches.
 
 It's primarily intended for use as a device driver for a [Home Assistant][ha]
 integration.
 
-## USAGE
+## Installation
+
+Requires Python 3.14 or later.
+
+```sh
+pip install teeheesmart
+```
+
+## Usage
 
 ```py
 from teeheesmart import Buzzer, LedTimeout, get_media_switch
@@ -25,6 +34,39 @@ media_switch.set_buzzer(Buzzer.MUTED)  # Buzzer.UNMUTED turns it back on
 ```
 
 See `src/teeheesmart/media_switch.py` for full `MediaSwitch` capabilities.
+
+### Input detection
+
+Switches don't report how many inputs they have, so creating a media switch
+detects it by selecting inputs from the highest down, then going back to the
+original one. This visibly switches the connected displays while it runs.
+
+To skip detection, pass the number of inputs:
+
+```py
+media_switch = get_media_switch(device_url, input_count=16)
+```
+
+If you don't know the number, detect it once and save `media_switch.input_count` to
+pass in the next time.
+
+### Timeout
+
+The library waits up to 0.25 seconds to connect to the switch, and for each reply.
+If the switch or network is slower than that, pass a longer `timeout_sec`:
+
+```py
+media_switch = get_media_switch(device_url, timeout_sec=1.0)
+```
+
+A longer timeout also makes these slower, since they wait for replies that never
+come:
+
+- `set_buzzer()` and `set_led_timeout()` always take the whole timeout, because
+  switches never confirm these settings.
+- Input detection takes the whole timeout for each missing input that it tries. For
+  an 8-input switch, that's about 2 seconds by default, and 9 seconds with a timeout
+  of 1 second.
 
 ### Errors
 
@@ -94,7 +136,7 @@ Examples:
 ## Limitations
 
 The library was tested and developed using a TESmart [HSW-1601][hsw1601], but
-_should_ work for any TESmart switch using their [Hex protocol][hex].
+_should_ work for any TESmart switch using their Hex protocol.
 
 It does _not_ currently support:
 
@@ -114,7 +156,7 @@ Workflow scripts assume a working Python environment, including `pip`.
 script/bootstrap
 
 # Activate virtual environment
-.venv/bin/activate
+source .venv/bin/activate
 
 # Install Python dependencies
 #
@@ -129,8 +171,8 @@ script/test
 #
 # Fixes what it can. Also lints the scripts if they have changes, which needs
 # ShellCheck (https://www.shellcheck.net/) to be installed. With `--all`, it
-# always lints them, and checks that the Python version settings match the
-# minimum in `pyproject.toml`.
+# always lints them, and checks that the Python version settings and classifiers
+# match the minimum in `pyproject.toml`.
 script/check
 
 # Run unit tests and watch for changes
@@ -174,5 +216,6 @@ was already uploaded, release a new version.
 [pyrefly]: https://pyrefly.org/
 [ruff]: https://docs.astral.sh/ruff/
 [tesmart]: https://www.tesmart.com/
-[hex]: https://support.tesmart.com/hc/en-us/article_attachments/10269851662361
+[hex-16x1]: https://support.tesmart.com/hc/en-us/article_attachments/10269851662361
+[hex-8x1]: https://support.tesmart.com/hc/en-us/article_attachments/27716605047961
 [hsw1601]: https://www.tesmart.com/collections/hdmi-switch/products/hsw1601-e23
