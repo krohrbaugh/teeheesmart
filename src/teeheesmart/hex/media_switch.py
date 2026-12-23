@@ -3,7 +3,7 @@
 from typing import override
 
 from teeheesmart.constants import LOGGER
-from teeheesmart.media_switch import LedTimeout
+from teeheesmart.media_switch import Buzzer, LedTimeout
 from teeheesmart.media_switch import MediaSwitch as MediaSwitchProtocol
 
 from .io import Command, ConnectionLostError, Instruction, TcpDevice
@@ -12,6 +12,8 @@ MAX_SUPPORTED_INPUTS = 16
 
 # Times to send a status query before giving up, since a reply can be slow
 UPDATE_ATTEMPTS = 3
+
+BUZZER_VALUES = {Buzzer.MUTE: 0, Buzzer.UNMUTE: 1}
 
 
 class MediaSwitch(MediaSwitchProtocol):
@@ -51,12 +53,12 @@ class MediaSwitch(MediaSwitchProtocol):
             self._input_count = input_count
 
     @override
-    def select_source(self, input: int) -> None:
+    def select_source(self, source: int) -> None:
         """
         Select the specified video input.
 
         Args:
-          input (int): Input number, from 1 to `input_count`.
+          source (int): Input number, from 1 to `input_count`.
 
         Raises:
           OSError: Communicating with the switch failed, or it didn't change to
@@ -64,24 +66,31 @@ class MediaSwitch(MediaSwitchProtocol):
           ValueError: The switch doesn't have the input. Nothing is sent to it.
 
         """
-        if not 1 <= input <= self.input_count:
+        if not 1 <= source <= self.input_count:
             msg = (
-                f"input must be between 1 and {self.input_count}, inclusive. "
-                f"Received: {input}"
+                f"source must be between 1 and {self.input_count}, inclusive. "
+                f"Received: {source}"
             )
             raise ValueError(msg)
-        self._select_source(input)
+        self._select_source(source)
 
     @override
-    def set_buzzer_muting(self, mute_buzzer: bool) -> None:
+    def set_buzzer(self, buzzer: Buzzer) -> None:
         """
-        Enable or disable the buzzer.
+        Mute or unmute the buzzer.
+
+        Args:
+          buzzer (Buzzer): `Buzzer.MUTE` or `Buzzer.UNMUTE`.
 
         Raises:
           OSError: Communicating with the switch failed.
+          ValueError: The value isn't one of the `Buzzer` values. Nothing is sent
+            to the switch.
 
         """
-        instruction = Instruction(Command.MUTE_BUZZER, not mute_buzzer)
+        # Callers without type checking can pass anything, which this rejects
+        value = BUZZER_VALUES[Buzzer(buzzer)]
+        instruction = Instruction(Command.MUTE_BUZZER, value)
         self._device.process(instruction)
 
     @override

@@ -5,6 +5,15 @@ from typing import Protocol
 
 
 @unique
+class Buzzer(Enum):
+    """Whether a switch's buzzer makes a sound."""
+
+    # Not the protocol's 0 and 1, which would make `Buzzer(True)` mean unmute
+    MUTE = "mute"
+    UNMUTE = "unmute"
+
+
+@unique
 class LedTimeout(Enum):
     """How long a switch's LEDs stay on, with values in seconds."""
 
@@ -25,24 +34,33 @@ class MediaSwitch(Protocol):
     anything to the switch.
 
     Every method raises an `OSError`, such as `TimeoutError`, when communicating
-    with the switch fails. A switch never confirms settings, such as buzzer
-    muting, so for those no error only means that the connection didn't fail.
+    with the switch fails. A switch never confirms settings, such as the
+    buzzer, so for those no error only means that the connection didn't fail.
     """
 
-    def select_source(self, input: int) -> None:  # noqa: A002
+    def select_source(self, source: int) -> None:
         """
         Select the specified video input.
 
         Args:
-          input (int): Input number, from 1 to `input_count`.
+          source (int): Input number, from 1 to `input_count`.
 
         Raises:
           ValueError: The switch doesn't have the input.
 
         """
 
-    def set_buzzer_muting(self, mute_buzzer: bool) -> None:  # noqa: FBT001
-        """Enable or disable the buzzer."""
+    def set_buzzer(self, buzzer: Buzzer) -> None:
+        """
+        Mute or unmute the buzzer.
+
+        Args:
+          buzzer (Buzzer): `Buzzer.MUTE` or `Buzzer.UNMUTE`.
+
+        Raises:
+          ValueError: The value isn't one of the `Buzzer` values.
+
+        """
 
     def set_led_timeout(self, led_timeout: LedTimeout) -> None:
         """
