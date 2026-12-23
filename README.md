@@ -9,7 +9,7 @@ integration.
 ## USAGE
 
 ```py
-from teeheesmart import LedTimeout, get_media_switch
+from teeheesmart import Buzzer, LedTimeout, get_media_switch
 
 device_url = "10.0.0.1"
 media_switch = get_media_switch(device_url)
@@ -20,6 +20,8 @@ media_switch.update()  # Refreshes device state
 # Turn the LEDs off after 10 seconds. The other options are SECONDS_30, and
 # NEVER, which keeps them on permanently.
 media_switch.set_led_timeout(LedTimeout.SECONDS_10)
+
+media_switch.set_buzzer(Buzzer.MUTED)  # Buzzer.UNMUTED turns it back on
 ```
 
 See `src/teeheesmart/media_switch.py` for full `MediaSwitch` capabilities.
@@ -39,7 +41,7 @@ except OSError as error:
 - `update()`, and creating a media switch, raise if the switch doesn't answer after
   three tries.
 - `select_source()` raises if the switch didn't change to the input.
-- `set_buzzer_muting()` and `set_led_timeout()` only raise if the connection
+- `set_buzzer()` and `set_led_timeout()` only raise if the connection
   fails. Switches never confirm these settings, so there's no way to tell whether they
   were applied.
 

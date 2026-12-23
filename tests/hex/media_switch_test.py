@@ -10,7 +10,7 @@ from teeheesmart.hex.media_switch import (
     UPDATE_ATTEMPTS,
     MediaSwitch,
 )
-from teeheesmart.media_switch import LedTimeout
+from teeheesmart.media_switch import Buzzer, LedTimeout
 
 from .fakes import FakeDevice
 
@@ -346,12 +346,12 @@ class TestSelectSource:
 
 def mute_buzzer(sut: MediaSwitch) -> None:
     """Mute the buzzer."""
-    sut.set_buzzer_muting(mute_buzzer=True)
+    sut.set_buzzer(Buzzer.MUTED)
 
 
 def unmute_buzzer(sut: MediaSwitch) -> None:
     """Unmute the buzzer."""
-    sut.set_buzzer_muting(mute_buzzer=False)
+    sut.set_buzzer(Buzzer.UNMUTED)
 
 
 def set_led_timeout(sut: MediaSwitch) -> None:
@@ -392,6 +392,20 @@ class TestSettings:
             change_setting(sut)
 
         assert fake_device.processed_instructions == [instruction]
+
+
+class TestSetBuzzer:
+    """Tests for the values that `MediaSwitch.set_buzzer` accepts."""
+
+    @pytest.mark.parametrize("buzzer", [True, False, 0, 1, None])
+    def test_rejects_other_values(self, buzzer: object) -> None:
+        """Booleans are rejected too, since `True` used to mean mute."""
+        (sut, fake_device) = create_media_switch()
+
+        with pytest.raises(ValueError, match="is not a valid Buzzer"):
+            sut.set_buzzer(cast("Buzzer", buzzer))
+
+        assert fake_device.processed_instructions == []
 
 
 class TestSetLedTimeout:
