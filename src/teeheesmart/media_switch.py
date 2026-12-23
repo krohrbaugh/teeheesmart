@@ -10,6 +10,10 @@ class MediaSwitch(Protocol):
     For example, a 16x1 HDMI switch.
 
     Example TESmart devices: HSW1601, HSW801
+
+    Every method raises an `OSError`, such as `TimeoutError`, when communicating
+    with the switch fails. A switch never confirms settings, such as buzzer
+    muting, so for those no error only means that the connection didn't fail.
     """
 
     def select_source(self, input: int) -> None:  # noqa: A002

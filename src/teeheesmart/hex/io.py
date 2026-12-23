@@ -1,6 +1,6 @@
 """Hex protocol instructions, and the TCP connection that carries them."""
 
-import itertools
+import contextlib
 import socket
 from enum import IntEnum, unique
 from typing import override
@@ -14,7 +14,6 @@ class Command(IntEnum):
 
     # Command documentation:
     # https://support.tesmart.com/hc/en-us/article_attachments/27716605047961
-    NULL_RESPONSE = 0
     SWITCH_VIDEO = 1
     MUTE_BUZZER = 2
     LED_TIMEOUT_SECONDS = 3
@@ -51,6 +50,9 @@ class Instruction:
 
     # Default name for unsupported/unrecognized commands
     UNSUPPORTED_COMMAND_NAME: str = "UNSUPPORTED"
+
+    # First bytes of every instruction, sent or received
+    HEADER: bytes = b"\xaa\xbb\x03"
 
     # Hex uses 6-byte instructions
     SIZE_BYTES: int = 6
@@ -91,7 +93,7 @@ class Instruction:
     @property
     def frame(self) -> list[int]:
         """Instruction as the list of byte values sent over the wire."""
-        return [0xAA, 0xBB, 0x03, self.id, self.data_value, 0xEE]
+        return [*self.HEADER, self.id, self.data_value, 0xEE]
 
     @override
     def __str__(self) -> str:
@@ -129,7 +131,16 @@ class Codec:
 
     @classmethod
     def decode(cls, data: bytes) -> Instruction:
-        """Convert received bytes to an instruction."""
+        """
+        Convert received bytes to an instruction.
+
+        The last byte isn't checked. TESmart documents it as 0xEE, but real
+        switches send other values.
+
+        Raises:
+          ValueError: The bytes aren't a valid instruction.
+
+        """
         return Instruction(*cls._decode_message(data))
 
     @classmethod
@@ -138,6 +149,11 @@ class Codec:
 
     @classmethod
     def _decode_message(cls, data: bytes) -> list[int]:
+        if len(data) != Instruction.SIZE_BYTES or not data.startswith(
+            Instruction.HEADER
+        ):
+            msg = f"Not a Hex instruction: {data.hex(' ')}"
+            raise ValueError(msg)
         _, _, _, cmd_id, data_value, _ = data
         return [cmd_id, data_value]
 
@@ -187,6 +203,10 @@ class TcpEndpoint:
         return self._timeout_sec
 
 
+class ConnectionLostError(ConnectionError):
+    """The connection to the device failed after it was opened."""
+
+
 class TcpDevice:
     """Manages TCP I/O for a specific Hex Protocol-based device."""
 
@@ -197,27 +217,42 @@ class TcpDevice:
         """Create device that is reached at the specified endpoint."""
         self._endpoint = endpoint
 
-    def process(
-        self, instructions: list[Instruction] | Instruction
-    ) -> list[Instruction]:
-        """Send instructions to the device and return its responses."""
-        if isinstance(instructions, Instruction):
-            # Single instruction provided; wrap it.
-            instructions = [instructions]
-        results: list[list[Instruction]] = []
+    def process(self, instruction: Instruction) -> Instruction | None:
+        """
+        Send an instruction to the device and return its response.
 
-        conn = self._create_connection()
+        Each call uses its own connection, so a late response can't be mistaken
+        for the response to a later instruction.
+
+        Returns:
+          Instruction | None: The device's response, or None if it didn't send a
+            valid one in time. That isn't always a failure: the device never
+            responds to settings, or to a request for an input it doesn't have.
+
+        Raises:
+          ConnectionLostError: The connection failed after it was opened.
+          OSError: Connecting to the device failed.
+
+        """
+        with contextlib.closing(self._create_connection()) as conn:
+            try:
+                conn.sendall(Codec.encode(instruction))
+                data = self._receive(conn)
+            except OSError as ex:
+                msg = (
+                    f"Lost connection to {self._endpoint.host}:{self._endpoint.port} "
+                    f"while sending {instruction.name}: {ex}"
+                )
+                raise ConnectionLostError(msg) from ex
+
+        if data is None:
+            LOGGER.debug("No response to %s", instruction)
+            return None
         try:
-            for instruction in instructions:
-                result = self._execute_instruction(instruction, conn)
-                results.append(result)
-        except Exception as ex:  # noqa: BLE001
-            LOGGER.error("Failed communicating with device: %s", ex)
-        finally:
-            conn.close()
-
-        # Results is a list of lists, so flatten before returning
-        return list(itertools.chain.from_iterable(results))
+            return Codec.decode(data)
+        except ValueError as ex:
+            LOGGER.warning("Ignored invalid response to %s: %s", instruction, ex)
+            return None
 
     def _create_connection(self) -> socket.socket:
         conn = socket.create_connection(
@@ -227,37 +262,17 @@ class TcpDevice:
         conn.settimeout(self._endpoint.timeout_sec)
         return conn
 
-    def _execute_instruction(
-        self, instruction: Instruction, conn: socket.socket
-    ) -> list[Instruction]:
-        req_bytes = Codec.encode(instruction)
-        conn.send(req_bytes)
-
-        # Device either returns a single instruction specifying the selected input
-        # or no response at all.
-        result: list[Instruction] = []
-        chunks: list[bytes] = []
-        bytes_received = 0
-        try:
-            while bytes_received < Instruction.SIZE_BYTES:
-                chunk = conn.recv(
-                    min(Instruction.SIZE_BYTES - bytes_received, Instruction.SIZE_BYTES)
-                )
-                if chunk == b"":
-                    instruction = Instruction(Command.NULL_RESPONSE)
-                    result.append(instruction)
-                    break
-                chunks.append(chunk)
-                bytes_received = bytes_received + len(chunk)
-
-            if bytes_received == Instruction.SIZE_BYTES:
-                resp_bytes = b"".join(chunks)
-                instruction = Codec.decode(resp_bytes)
-                result.append(instruction)
-        except TimeoutError:
-            LOGGER.info(
-                "Timed out waiting for response. Ignoring, since device does not "
-                "always send a response."
-            )
-
-        return result
+    def _receive(self, conn: socket.socket) -> bytes | None:
+        """Return a full response, or None if it doesn't arrive in time."""
+        data = b""
+        # Responses can arrive in pieces
+        while len(data) < Instruction.SIZE_BYTES:
+            try:
+                chunk = conn.recv(Instruction.SIZE_BYTES - len(data))
+            except TimeoutError:
+                return None
+            if not chunk:
+                msg = "the device closed the connection"
+                raise ConnectionAbortedError(msg)
+            data += chunk
+        return data

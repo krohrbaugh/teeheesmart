@@ -59,6 +59,10 @@ def get_media_switch(
       MediaSwitch: Representation of the media switch device, including methods for
         controlling it (e.g., selecting sources.)
 
+    Raises:
+      OSError: Communicating with the device failed, or it didn't answer.
+      ValueError: The URL isn't supported, or `input_count` is out of range.
+
     """
     endpoint = parse_url(url)
     if endpoint.protocol == PROTOCOL_HEX and endpoint.scheme == SCHEME_TCP:
