@@ -2,10 +2,10 @@
 
 from .constants import PROTOCOL_HEX, SCHEME_TCP
 from .hex import get_tcp_media_switch
-from .media_switch import MediaSwitch
+from .media_switch import LedTimeout, MediaSwitch
 from .url_parser import parse_url
 
-__all__ = ["MediaSwitch", "get_media_switch"]
+__all__ = ["LedTimeout", "MediaSwitch", "get_media_switch"]
 
 
 def get_media_switch(

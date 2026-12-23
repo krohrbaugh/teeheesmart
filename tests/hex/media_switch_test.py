@@ -1,6 +1,6 @@
 """Tests for the Hex protocol media switch."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
@@ -10,6 +10,7 @@ from teeheesmart.hex.media_switch import (
     UPDATE_ATTEMPTS,
     MediaSwitch,
 )
+from teeheesmart.media_switch import LedTimeout
 
 from .fakes import FakeDevice
 
@@ -270,19 +271,29 @@ class TestUpdate:
 class TestSelectSource:
     """Tests for `MediaSwitch.select_source`."""
 
-    @pytest.mark.parametrize(
-        ("source", "expected_source"),
-        [(4, 4), (-5, 1), (0, 1), (8, 8), (9, 8)],
-    )
-    def test_sends_nearest_valid_input(self, source: int, expected_source: int) -> None:
-        """A source outside the switch's range selects its first or last input."""
+    @pytest.mark.parametrize("source", [1, NEW_SOURCE, INPUT_COUNT])
+    def test_selects_input(self, source: int) -> None:
+        """Every input from the first to the last can be selected."""
         (sut, fake_device) = create_media_switch()
-        fake_device.script(active_input(expected_source))
+        fake_device.script(active_input(source))
 
         sut.select_source(source)
 
-        assert sut.selected_source == expected_source
-        assert fake_device.processed_instructions == [switch_to(expected_source)]
+        assert sut.selected_source == source
+        assert fake_device.processed_instructions == [switch_to(source)]
+
+    @pytest.mark.parametrize("source", [-5, 0, INPUT_COUNT + 1])
+    def test_rejects_missing_input(self, source: int) -> None:
+        """The error gives the valid range, and nothing is sent."""
+        (sut, fake_device) = create_media_switch()
+
+        with pytest.raises(
+            ValueError, match=rf"between 1 and 8, inclusive\. Received: {source}$"
+        ):
+            sut.select_source(source)
+
+        assert sut.selected_source == ORIGINAL_SOURCE
+        assert fake_device.processed_instructions == []
 
     @pytest.mark.parametrize(
         "response",
@@ -345,7 +356,7 @@ def unmute_buzzer(sut: MediaSwitch) -> None:
 
 def set_led_timeout(sut: MediaSwitch) -> None:
     """Set the LED timeout to 30 seconds."""
-    sut.set_led_timeout_seconds(30)
+    sut.set_led_timeout(LedTimeout.SECONDS_30)
 
 
 @pytest.mark.parametrize(
@@ -381,3 +392,35 @@ class TestSettings:
             change_setting(sut)
 
         assert fake_device.processed_instructions == [instruction]
+
+
+class TestSetLedTimeout:
+    """Tests for the values that `MediaSwitch.set_led_timeout` accepts."""
+
+    @pytest.mark.parametrize(
+        ("led_timeout", "seconds"),
+        [
+            (LedTimeout.NEVER, 0),
+            (LedTimeout.SECONDS_10, 10),
+            (LedTimeout.SECONDS_30, 30),
+        ],
+    )
+    def test_sends_seconds(self, led_timeout: LedTimeout, seconds: int) -> None:
+        """Each timeout is sent as the number of seconds, with 0 for never."""
+        (sut, fake_device) = create_media_switch()
+
+        sut.set_led_timeout(led_timeout)
+
+        assert fake_device.processed_instructions == [
+            Instruction(Command.LED_TIMEOUT_SECONDS, seconds)
+        ]
+
+    @pytest.mark.parametrize("led_timeout", [-1, 20, None])
+    def test_rejects_other_values(self, led_timeout: object) -> None:
+        """Nothing is sent, so the LEDs aren't left on permanently by mistake."""
+        (sut, fake_device) = create_media_switch()
+
+        with pytest.raises(ValueError, match="is not a valid LedTimeout"):
+            sut.set_led_timeout(cast("LedTimeout", led_timeout))
+
+        assert fake_device.processed_instructions == []

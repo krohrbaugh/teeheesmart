@@ -3,6 +3,7 @@
 from typing import override
 
 from teeheesmart.constants import LOGGER
+from teeheesmart.media_switch import LedTimeout
 from teeheesmart.media_switch import MediaSwitch as MediaSwitchProtocol
 
 from .io import Command, ConnectionLostError, Instruction, TcpDevice
@@ -54,30 +55,22 @@ class MediaSwitch(MediaSwitchProtocol):
         """
         Select the specified video input.
 
-        Values outside the switch's range select its first or last input.
+        Args:
+          input (int): Input number, from 1 to `input_count`.
 
         Raises:
           OSError: Communicating with the switch failed, or it didn't change to
             the input.
+          ValueError: The switch doesn't have the input. Nothing is sent to it.
 
         """
-        normalized_input = input
-        if normalized_input < 1:
-            normalized_input = 1
-        elif self.input_count > 0 and normalized_input > self.input_count:
-            normalized_input = self.input_count
-
-        if self._try_select_source(normalized_input) == normalized_input:
-            return
-
-        # The switch may have changed input without answering in time, so check
-        self.update()
-        if self.selected_source != normalized_input:
+        if not 1 <= input <= self.input_count:
             msg = (
-                f"Switch didn't change to input {normalized_input}. "
-                f"Input {self.selected_source} is selected"
+                f"input must be between 1 and {self.input_count}, inclusive. "
+                f"Received: {input}"
             )
-            raise OSError(msg)
+            raise ValueError(msg)
+        self._select_source(input)
 
     @override
     def set_buzzer_muting(self, mute_buzzer: bool) -> None:
@@ -92,18 +85,23 @@ class MediaSwitch(MediaSwitchProtocol):
         self._device.process(instruction)
 
     @override
-    def set_led_timeout_seconds(self, led_timeout_seconds: int) -> None:
+    def set_led_timeout(self, led_timeout: LedTimeout) -> None:
         """
-        Set the LED timeout.
+        Set how long the LEDs stay on.
+
+        Args:
+          led_timeout (LedTimeout): The timeout. `LedTimeout.NEVER` keeps the LEDs
+            on permanently.
 
         Raises:
           OSError: Communicating with the switch failed.
+          ValueError: The timeout isn't one of the `LedTimeout` values. Nothing is
+            sent to the switch.
 
         """
-        normalized_timeout = led_timeout_seconds
-        if normalized_timeout not in [0, 10, 30]:
-            normalized_timeout = 0
-        instruction = Instruction(Command.LED_TIMEOUT_SECONDS, normalized_timeout)
+        # Callers without type checking can pass anything, which this rejects
+        seconds = LedTimeout(led_timeout).value
+        instruction = Instruction(Command.LED_TIMEOUT_SECONDS, seconds)
         self._device.process(instruction)
 
     @override
@@ -171,6 +169,27 @@ class MediaSwitch(MediaSwitchProtocol):
             return None
         return response.data_value + 1  # Responses count inputs from 0
 
+    def _select_source(self, source: int) -> None:
+        """
+        Select an input, without checking that the switch has it.
+
+        Raises:
+          OSError: Communicating with the switch failed, or it didn't change to
+            the input.
+
+        """
+        if self._try_select_source(source) == source:
+            return
+
+        # The switch may have changed input without answering in time, so check
+        self.update()
+        if self.selected_source != source:
+            msg = (
+                f"Switch didn't change to input {source}. "
+                f"Input {self.selected_source} is selected"
+            )
+            raise OSError(msg)
+
     def _try_select_source(self, source: int) -> int | None:
         """
         Request an input, and return the one that the switch reports.
@@ -189,8 +208,9 @@ class MediaSwitch(MediaSwitchProtocol):
         try:
             self._input_count = self._find_highest_input(prev_selected_source)
         finally:
-            # Also after an error, so that displays aren't left on another input
-            self.select_source(prev_selected_source)
+            # Also after an error, so that displays aren't left on another input.
+            # The input count may still be unknown, so this can't check against it.
+            self._select_source(prev_selected_source)
 
     def _find_highest_input(self, known_source: int) -> int:
         """
