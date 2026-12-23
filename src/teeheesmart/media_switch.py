@@ -1,6 +1,16 @@
 """Interface that every media switch implements."""
 
+from enum import Enum, unique
 from typing import Protocol
+
+
+@unique
+class LedTimeout(Enum):
+    """How long a switch's LEDs stay on, with values in seconds."""
+
+    NEVER = 0  # Never time out, so the LEDs stay on permanently
+    SECONDS_10 = 10
+    SECONDS_30 = 30
 
 
 class MediaSwitch(Protocol):
@@ -11,19 +21,41 @@ class MediaSwitch(Protocol):
 
     Example TESmart devices: HSW1601, HSW801
 
+    Methods raise a `ValueError` for a value that isn't valid, without sending
+    anything to the switch.
+
     Every method raises an `OSError`, such as `TimeoutError`, when communicating
     with the switch fails. A switch never confirms settings, such as buzzer
     muting, so for those no error only means that the connection didn't fail.
     """
 
     def select_source(self, input: int) -> None:  # noqa: A002
-        """Select the specified video input."""
+        """
+        Select the specified video input.
+
+        Args:
+          input (int): Input number, from 1 to `input_count`.
+
+        Raises:
+          ValueError: The switch doesn't have the input.
+
+        """
 
     def set_buzzer_muting(self, mute_buzzer: bool) -> None:  # noqa: FBT001
         """Enable or disable the buzzer."""
 
-    def set_led_timeout_seconds(self, led_timeout_seconds: int) -> None:
-        """Set the LED timeout."""
+    def set_led_timeout(self, led_timeout: LedTimeout) -> None:
+        """
+        Set how long the LEDs stay on.
+
+        Args:
+          led_timeout (LedTimeout): The timeout. `LedTimeout.NEVER` keeps the LEDs
+            on permanently.
+
+        Raises:
+          ValueError: The timeout isn't one of the `LedTimeout` values.
+
+        """
 
     def set_auto_input_detection(
         self,
