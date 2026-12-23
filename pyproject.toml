@@ -38,3 +38,51 @@ minversion = "8.0"
 testpaths = [
   "tests",
 ]
+
+# These rules are based on
+# https://github.com/home-assistant/core/blob/dev/pyproject.toml
+#
+# Ruff takes its target version from `requires-python`.
+[tool.ruff.lint]
+select = [
+    "ALL",
+]
+
+ignore = [
+    "CPY001", # See LICENSE file for copyright information
+    "D203", # no-blank-line-before-class (incompatible with formatter)
+    "D212", # multi-line-summary-first-line (incompatible with formatter)
+    "COM812", # incompatible with formatter
+    "ISC001", # incompatible with formatter
+]
+
+[tool.ruff.lint.flake8-pytest-style]
+fixture-parentheses = false
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "S101", # Asserts allowed in tests
+    "S311", # Random test values don't need to be cryptographically secure
+]
+
+[tool.ruff.lint.pyupgrade]
+keep-runtime-typing = true
+
+[tool.ruff.lint.mccabe]
+max-complexity = 25
+
+# Type checking configuration: https://pyrefly.org/en/docs/configuration/
+#
+# Without this section Pyrefly falls back to its `basic` preset, which skips
+# override checks. `strict` adds checks on top of the default, such as
+# requiring `@override` on overriding methods. Keep `python-version` at the
+# minimum in `requires-python`; tools/check_python_version.py checks it.
+[tool.pyrefly]
+project-includes = ["src", "tests", "tools"]
+# `src` finds the library, and `.` lets tests import from each other
+search-path = ["src", "."]
+python-version = "3.14"
+preset = "strict"
+
+[tool.pyrefly.errors]
+deprecated = "error"

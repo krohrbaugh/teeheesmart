@@ -68,20 +68,12 @@ def _tool_versions(minimum: Version) -> Mismatch | None:
     return None
 
 
-def _ruff(minimum: Version) -> Mismatch | None:
-    path = ".ruff.toml"
-    expected = f"py{minimum.major}{minimum.minor}"
-    found = tomllib.loads(_read(path)).get("target-version")
-    if found != expected:
-        return Mismatch(path, str(found), expected)
-    return None
-
-
 def _pyrefly(minor: str) -> Mismatch | None:
-    path = "pyrefly.toml"
-    found = tomllib.loads(_read(path)).get("python-version")
+    path = "pyproject.toml"
+    tools = tomllib.loads(_read(path)).get("tool", {})
+    found = tools.get("pyrefly", {}).get("python-version")
     if found != minor:
-        return Mismatch(path, str(found), minor)
+        return Mismatch(f"{path} [tool.pyrefly]", str(found), minor)
     return None
 
 
@@ -104,7 +96,6 @@ def find_mismatches(minimum: Version) -> list[Mismatch]:
     minor = f"{minimum.major}.{minimum.minor}"
     checks = [
         _tool_versions(minimum),
-        _ruff(minimum),
         _pyrefly(minor),
     ]
     return [mismatch for mismatch in checks if mismatch] + _workflows()
