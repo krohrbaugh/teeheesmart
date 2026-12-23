@@ -13,7 +13,7 @@
   },
   "packageRules": [
     {
-      "description": "The minimum Python version is raised deliberately, not when a new Python is released, so only patch updates are allowed. To raise it, update requires-python and the Pyrefly python-version in pyproject.toml, and .tool-versions, together: tools/check_python_version.py fails until they agree",
+      "description": "The minimum Python version is raised deliberately, not when a new Python is released, so only patch updates are allowed. To raise it, update requires-python, the Python version classifiers and the Pyrefly python-version in pyproject.toml, and .tool-versions, together: tools/check_python_version.py fails until they agree",
       "matchDepNames": ["python"],
       "matchUpdateTypes": ["major", "minor"],
       "enabled": false
