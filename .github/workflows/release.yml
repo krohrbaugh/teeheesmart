@@ -1,0 +1,73 @@
+name: Release
+
+# Publishing a GitHub release, including a pre-release, uploads the package to
+# PyPI. The README describes how to make a release.
+on:
+  release:
+    types:
+      - "published"
+
+permissions: {}
+
+jobs:
+  test:
+    name: "Test"
+    uses: ./.github/workflows/test.yml
+
+  build:
+    name: "Build"
+    runs-on: "ubuntu-latest"
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Without a cache, so that nothing from another workflow run can end up in
+      # the published files
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: ".tool-versions"
+
+      - name: Check that the tag matches the package version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: python3 tools/check_release_tag.py "$TAG"
+
+      - name: Install requirements
+        run: script/setup
+
+      - name: Build
+        run: script/build
+
+      - name: Store the built files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: "dist"
+          path: "dist/"
+          if-no-files-found: "error"
+
+  # PyPI's trusted publisher settings name this workflow file and environment,
+  # so renaming either one means updating them on PyPI too.
+  publish:
+    name: "Publish to PyPI"
+    needs:
+      - "test"
+      - "build"
+    runs-on: "ubuntu-latest"
+    environment:
+      name: "pypi"
+      url: "https://pypi.org/project/teeheesmart/"
+    permissions:
+      id-token: write # Trusted publishing and attestations
+    steps:
+      - name: Download the built files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: "dist"
+          path: "dist/"
+
+      # Also creates and uploads attestations, which is the action's default
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
