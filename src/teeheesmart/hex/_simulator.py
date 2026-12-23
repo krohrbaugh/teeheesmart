@@ -9,10 +9,10 @@ HSW-1601 was seen to do. See https://github.com/krohrbaugh/teeheesmart/issues/27
 import socketserver
 from typing import override
 
-from teeheesmart.constants import LOGGER
+from teeheesmart._constants import LOGGER
+from teeheesmart.media_switch import MAX_INPUT_COUNT
 
 from .io import Command, Instruction, TcpEndpoint
-from .media_switch import MAX_SUPPORTED_INPUTS
 
 _FRAME_HEADER = b"\xaa\xbb\x03"
 _FRAME_FOOTER = b"\xee"
@@ -35,7 +35,7 @@ class SimulatedSwitch(socketserver.ThreadingTCPServer):
         self,
         host: str = "127.0.0.1",
         port: int = TcpEndpoint.DEFAULT_PORT,
-        input_count: int = MAX_SUPPORTED_INPUTS,
+        input_count: int = MAX_INPUT_COUNT,
     ) -> None:
         """Listen on `host` and `port`; port 0 picks a free one."""
         super().__init__((host, port), _Handler)

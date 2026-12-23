@@ -4,13 +4,9 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
+from teeheesmart import MAX_INPUT_COUNT, Buzzer, LedTimeout
 from teeheesmart.hex.io import Command, ConnectionLostError, Instruction
-from teeheesmart.hex.media_switch import (
-    MAX_SUPPORTED_INPUTS,
-    UPDATE_ATTEMPTS,
-    MediaSwitch,
-)
-from teeheesmart.media_switch import Buzzer, LedTimeout
+from teeheesmart.hex.media_switch import UPDATE_ATTEMPTS, MediaSwitch
 
 from .fakes import FakeDevice
 
@@ -93,7 +89,7 @@ class TestCreation:
 
         sut = MediaSwitch(fake_device)
 
-        assert sut.input_count == MAX_SUPPORTED_INPUTS
+        assert sut.input_count == MAX_INPUT_COUNT
         assert sut.selected_source == ORIGINAL_SOURCE
         assert fake_device.processed_instructions == [
             QUERY,
@@ -115,7 +111,7 @@ class TestCreation:
 
         sut = MediaSwitch(fake_device)
 
-        assert sut.input_count == MAX_SUPPORTED_INPUTS
+        assert sut.input_count == MAX_INPUT_COUNT
         assert sut.selected_source == ORIGINAL_SOURCE
 
     def test_input_count_includes_original_input(self) -> None:

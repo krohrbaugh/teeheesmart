@@ -1,11 +1,11 @@
 """TESmart HDMI switch control library."""
 
-from .constants import PROTOCOL_HEX, SCHEME_TCP
+from ._constants import PROTOCOL_HEX, SCHEME_TCP
 from .hex import get_tcp_media_switch
-from .media_switch import Buzzer, LedTimeout, MediaSwitch
+from .media_switch import MAX_INPUT_COUNT, Buzzer, LedTimeout, MediaSwitch
 from .url_parser import parse_url
 
-__all__ = ["Buzzer", "LedTimeout", "MediaSwitch", "get_media_switch"]
+__all__ = ["MAX_INPUT_COUNT", "Buzzer", "LedTimeout", "MediaSwitch", "get_media_switch"]
 
 
 def get_media_switch(
@@ -50,10 +50,10 @@ def get_media_switch(
       timeout_sec (float | None): Timeout, in seconds, to use when communicating
         with the device. Default: None, which allows the underlying protocol driver
         to determine.
-      input_count (int | None): Number of inputs on the device, if known.
-        Default: None, which detects it by selecting inputs from the highest
-        down, switching the connected displays while it runs. Pass the value
-        from an earlier `MediaSwitch.input_count` to skip detection.
+      input_count (int | None): Number of inputs on the device, if known, from 1
+        to `MAX_INPUT_COUNT`. Default: None, which detects it by selecting inputs
+        from the highest down, switching the connected displays while it runs. Pass
+        the value from an earlier `MediaSwitch.input_count` to skip detection.
 
     Returns:
       MediaSwitch: Representation of the media switch device, including methods for
