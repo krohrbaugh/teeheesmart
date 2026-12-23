@@ -88,12 +88,9 @@ class MediaSwitch(MediaSwitchProtocol):
             to the switch.
 
         """
-        # Callers without type checking can pass anything. `Buzzer(buzzer)` would
-        # accept `True`, since it equals 1, the value that `auto()` gives `MUTED`.
-        if buzzer not in BUZZER_VALUES:
-            msg = f"{buzzer!r} is not a valid Buzzer"
-            raise ValueError(msg)
-        instruction = Instruction(Command.MUTE_BUZZER, BUZZER_VALUES[buzzer])
+        # Callers without type checking can pass anything, which this rejects
+        value = BUZZER_VALUES[Buzzer(buzzer)]
+        instruction = Instruction(Command.MUTE_BUZZER, value)
         self._device.process(instruction)
 
     @override

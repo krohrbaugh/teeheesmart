@@ -1,11 +1,11 @@
 """Interface that every media switch implements."""
 
-from enum import Enum, auto, unique
+from enum import Enum, StrEnum, auto, unique
 from typing import Protocol
 
 
 @unique
-class Buzzer(Enum):
+class Buzzer(StrEnum):
     """Whether a switch's buzzer makes a sound."""
 
     MUTED = auto()
