@@ -10,6 +10,7 @@ __all__ = ["MAX_INPUT_COUNT", "Buzzer", "LedTimeout", "MediaSwitch", "get_media_
 
 def get_media_switch(
     url: str,
+    *,
     timeout_sec: float | None = None,
     input_count: int | None = None,
 ) -> MediaSwitch:
