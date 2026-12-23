@@ -4,13 +4,13 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from teeheesmart.const import LedTimeout
 from teeheesmart.hex.io import Command, ConnectionLostError, Instruction
 from teeheesmart.hex.media_switch import (
     MAX_SUPPORTED_INPUTS,
     UPDATE_ATTEMPTS,
     MediaSwitch,
 )
+from teeheesmart.media_switch import LedTimeout
 
 from .fakes import FakeDevice
 
