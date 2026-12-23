@@ -5,10 +5,10 @@ import logging
 import sys
 from typing import TYPE_CHECKING
 
-from .constants import LOGGER
+from ._constants import LOGGER
 from .hex._simulator import SimulatedSwitch
 from .hex.io import TcpEndpoint
-from .hex.media_switch import MAX_SUPPORTED_INPUTS
+from .media_switch import MAX_INPUT_COUNT
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -61,9 +61,9 @@ def _add_simulate_parser(
     parser.add_argument(
         "--inputs",
         type=int,
-        choices=range(1, MAX_SUPPORTED_INPUTS + 1),
-        default=MAX_SUPPORTED_INPUTS,
-        metavar=f"1-{MAX_SUPPORTED_INPUTS}",
+        choices=range(1, MAX_INPUT_COUNT + 1),
+        default=MAX_INPUT_COUNT,
+        metavar=f"1-{MAX_INPUT_COUNT}",
         help="number of inputs (default: %(default)s)",
     )
     parser.add_argument(

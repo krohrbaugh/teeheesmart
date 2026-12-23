@@ -5,7 +5,7 @@ import socket
 from enum import IntEnum, unique
 from typing import override
 
-from teeheesmart.constants import LOGGER
+from teeheesmart._constants import LOGGER
 
 
 @unique

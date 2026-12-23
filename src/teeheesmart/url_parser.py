@@ -2,7 +2,7 @@
 
 from urllib.parse import urlparse
 
-from .constants import PROTOCOL_HEX, SCHEME_TCP
+from ._constants import PROTOCOL_HEX, SCHEME_TCP
 
 _DEFAULT_HOST = "localhost"
 _DEFAULT_PORT_TCP = 5000

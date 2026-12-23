@@ -2,13 +2,11 @@
 
 from typing import override
 
-from teeheesmart.constants import LOGGER
-from teeheesmart.media_switch import Buzzer, LedTimeout
+from teeheesmart._constants import LOGGER
+from teeheesmart.media_switch import MAX_INPUT_COUNT, Buzzer, LedTimeout
 from teeheesmart.media_switch import MediaSwitch as MediaSwitchProtocol
 
 from .io import Command, ConnectionLostError, Instruction, TcpDevice
-
-MAX_SUPPORTED_INPUTS = 16
 
 # Times to send a status query before giving up, since a reply can be slow
 UPDATE_ATTEMPTS = 3
@@ -36,9 +34,9 @@ class MediaSwitch(MediaSwitchProtocol):
           OSError: Communicating with the device failed, or it didn't answer.
 
         """
-        if input_count is not None and not 1 <= input_count <= MAX_SUPPORTED_INPUTS:
+        if input_count is not None and not 1 <= input_count <= MAX_INPUT_COUNT:
             msg = (
-                f"input_count must be between 1 and {MAX_SUPPORTED_INPUTS}, "
+                f"input_count must be between 1 and {MAX_INPUT_COUNT}, "
                 f"inclusive. Received: {input_count}"
             )
             raise ValueError(msg)
@@ -172,7 +170,7 @@ class MediaSwitch(MediaSwitchProtocol):
             return None
         if (
             response.id != Command.CURRENT_ACTIVE_INPUT
-            or response.data_value >= MAX_SUPPORTED_INPUTS
+            or response.data_value >= MAX_INPUT_COUNT
         ):
             LOGGER.warning("Ignored unexpected response: %s", response)
             return None
@@ -238,7 +236,7 @@ class MediaSwitch(MediaSwitchProtocol):
         """
         # The input below the known one gives a slow switch a second chance
         lowest_source = max(known_source - 1, 1)
-        for source in range(MAX_SUPPORTED_INPUTS, lowest_source - 1, -1):
+        for source in range(MAX_INPUT_COUNT, lowest_source - 1, -1):
             reported_source = self._try_select_source(source)
             # A lower input can be reported when it's selected on the switch itself
             if reported_source is not None and reported_source >= source:
@@ -252,7 +250,7 @@ class MediaSwitch(MediaSwitchProtocol):
             raise TimeoutError(msg)
 
         # Try the inputs above again, in case their answers were only slow
-        while highest_source < MAX_SUPPORTED_INPUTS:
+        while highest_source < MAX_INPUT_COUNT:
             reported_source = self._try_select_source(highest_source + 1)
             if reported_source is None or reported_source <= highest_source:
                 break

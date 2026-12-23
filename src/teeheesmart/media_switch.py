@@ -3,6 +3,9 @@
 from enum import IntEnum, StrEnum, auto, unique
 from typing import Protocol
 
+# Inputs on the largest switch that TESmart makes
+MAX_INPUT_COUNT = 16
+
 
 @unique
 class Buzzer(StrEnum):

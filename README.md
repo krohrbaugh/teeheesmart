@@ -47,7 +47,8 @@ except OSError as error:
 
 Values that aren't valid raise a `ValueError` instead, and nothing is sent to the
 switch. For example, `select_source()` only accepts inputs from 1 to
-`media_switch.input_count`.
+`media_switch.input_count`, and the optional `input_count` of `get_media_switch()`
+can be from 1 to `teeheesmart.MAX_INPUT_COUNT`.
 
 ### Simulated switch
 
