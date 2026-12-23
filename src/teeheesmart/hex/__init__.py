@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
 def get_tcp_media_switch(
     host: str,
+    *,
     port: int | None = None,
     timeout_sec: float | None = None,
     input_count: int | None = None,
