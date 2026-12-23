@@ -18,6 +18,7 @@ classifiers = [
     "Topic :: Home Automation",
     "Topic :: Multimedia :: Video",
     "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
 ]
 
 [project.scripts]

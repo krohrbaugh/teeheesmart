@@ -16,3 +16,9 @@ rm -rf dist/
 
 # Build library
 python3 -m build
+
+# Type checkers ignore the library's annotations without this marker
+if ! python3 -m zipfile --list dist/*.whl | grep "^teeheesmart/py\.typed " >/dev/null; then
+  echo "ERROR: The built wheel doesn't contain teeheesmart/py.typed." >&2
+  exit 1
+fi
