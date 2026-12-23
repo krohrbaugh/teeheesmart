@@ -143,8 +143,8 @@ script/build
 ```
 
 Every pull request runs the unit tests, [Ruff][ruff], [Pyrefly][pyrefly],
-ShellCheck and [codespell][codespell]. To check spelling locally, run
-`codespell`.
+ShellCheck and [codespell][codespell], and builds the package. To check spelling
+locally, run `codespell`.
 
 ## Releasing
 

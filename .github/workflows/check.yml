@@ -67,6 +67,10 @@ jobs:
       - name: Type check
         run: python3 -m pyrefly check
 
+      # Finds packaging mistakes before a release does
+      - name: Build the package
+        run: script/build
+
   codespell:
     name: "Spelling"
     runs-on: "ubuntu-latest"
