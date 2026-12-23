@@ -9,37 +9,47 @@ from teeheesmart.hex.io import Instruction, TcpDevice, TcpEndpoint
 # Fakes
 #
 class FakeSocket:
-    """Socket that records what is sent and returns a canned response."""
+    """Socket that records what is sent and plays back a scripted response."""
 
-    FAKE_INSTRUCTION_BYTES = b"\xaa\xbb\x03\x11\x00\xee"
+    FAKE_INSTRUCTION_BYTES = b"\xaa\xbb\x03\x11\x00\x16"
 
-    def __init__(self) -> None:
-        """Create a socket that answers every request with input 1 active."""
+    def __init__(
+        self,
+        *received: bytes | OSError,
+        send_error: OSError | None = None,
+    ) -> None:
+        """
+        Create a socket that plays back what it is given.
+
+        Args:
+          *received (bytes | OSError): What each `recv` returns or raises, in
+            order. `b""` means that the device closed the connection. Once these
+            run out, `recv` times out, as it does when a device stays silent.
+          send_error (OSError | None): Error to raise when sending.
+
+        """
+        self.received = list(received)
+        self.send_error = send_error
         self.request_bytes: list[bytes] = []
-        self.response_bytes: bytes = FakeSocket.FAKE_INSTRUCTION_BYTES
-        self.response_buffer_size = 0
-        self.response_index = 0
         self.timeout: float | None = None
-
-        self.should_timeout = False
-
-        self.send_count = 0
-        self.recv_count = 0
-        self.close_count = 0
         self.was_closed = False
 
-    def send(self, data: bytes) -> None:
-        """Record the sent bytes."""
-        self.send_count += 1
+    def sendall(self, data: bytes) -> None:
+        """Record the sent bytes, or raise `send_error`."""
+        if self.send_error is not None:
+            raise self.send_error
         self.request_bytes.append(data)
 
     def recv(self, bufsize: int) -> bytes:
-        """Return the canned response, or time out if `should_timeout` is set."""
-        self.recv_count += 1
-        self.response_buffer_size = bufsize
-        if self.should_timeout:
+        """Return or raise the next scripted item, or time out if none is left."""
+        if not self.received:
             raise TimeoutError
-        return self.response_bytes
+        item = self.received.pop(0)
+        if isinstance(item, OSError):
+            raise item
+        if len(item) > bufsize:
+            self.received.insert(0, item[bufsize:])
+        return item[:bufsize]
 
     def settimeout(self, value: float | None) -> None:
         """Record the timeout."""
@@ -47,46 +57,35 @@ class FakeSocket:
 
     def close(self) -> None:
         """Record that the socket was closed."""
-        self.close_count += 1
         self.was_closed = True
 
 
 class FakeDevice(TcpDevice):
-    """Device that records instructions and returns canned responses."""
+    """Device that records instructions and plays back scripted responses."""
 
-    def __init__(self) -> None:
-        """Create a device that has no responses to return."""
+    def __init__(self, *responses: Instruction | OSError | None) -> None:
+        """
+        Create a device that plays back what it is given.
+
+        Args:
+          *responses (Instruction | OSError | None): What each `process` returns
+            or raises, in order. None means that the device doesn't answer, and
+            is also used once these run out.
+
+        """
         super().__init__(TcpEndpoint("fake.invalid"))
         self.processed_instructions: list[Instruction] = []
-        self.response_instructions: list[list[Instruction]] = []
-
-        self.response_index = 0
-        self.process_count = 0
+        self.responses = list(responses)
 
     @override
-    def process(
-        self, instructions: list[Instruction] | Instruction
-    ) -> list[Instruction]:
-        if isinstance(instructions, Instruction):
-            instructions = [instructions]
-        self.process_count += 1
-        self.processed_instructions.extend(instructions)
-        response: list[Instruction] = []
-        if len(self.response_instructions) > self.response_index:
-            response = self.response_instructions[self.response_index]
-            self.response_index += 1
+    def process(self, instruction: Instruction) -> Instruction | None:
+        self.processed_instructions.append(instruction)
+        response = self.responses.pop(0) if self.responses else None
+        if isinstance(response, OSError):
+            raise response
         return response
 
-    def clear_processed_instructions(self) -> None:
-        """Forget the instructions processed so far."""
+    def script(self, *responses: Instruction | OSError | None) -> None:
+        """Replace the responses, and forget the instructions so far."""
         self.processed_instructions = []
-
-    def clear_response_instructions(self) -> None:
-        """Remove all canned responses."""
-        self.response_instructions = []
-        self.response_index = 0
-
-    def clear_instructions(self) -> None:
-        """Forget processed instructions and remove all canned responses."""
-        self.clear_processed_instructions()
-        self.clear_response_instructions()
+        self.responses = list(responses)

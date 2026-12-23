@@ -1,172 +1,114 @@
 """Tests for the Hex protocol media switch."""
 
+from typing import TYPE_CHECKING
+
 import pytest
 
-from teeheesmart.hex.io import Command, Instruction
-from teeheesmart.hex.media_switch import MediaSwitch
+from teeheesmart.hex.io import Command, ConnectionLostError, Instruction
+from teeheesmart.hex.media_switch import UPDATE_ATTEMPTS, MediaSwitch
 
 from .fakes import FakeDevice
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
-class TestMediaSwitch:
-    """Tests for `MediaSwitch`."""
+QUERY = Instruction(Command.QUERY_ACTIVE_INPUT)
+
+INPUT_COUNT = 8
+ORIGINAL_SOURCE = 3
+NEW_SOURCE = 4
+
+# Responses that don't report a valid active input
+INVALID_RESPONSES = [
+    None,
+    Instruction(Command.SWITCH_VIDEO, 3),
+    Instruction(Command.CURRENT_ACTIVE_INPUT, 16),
+]
+INVALID_RESPONSE_IDS = ["silence", "wrong command", "invalid input"]
+
+
+def active_input(source: int) -> Instruction:
+    """Return the response that reports the input as active."""
+    return Instruction(Command.CURRENT_ACTIVE_INPUT, source - 1)
+
+
+def switch_to(source: int) -> Instruction:
+    """Return the request to change to the input."""
+    return Instruction(Command.SWITCH_VIDEO, source)
+
+
+def create_media_switch() -> tuple[MediaSwitch, FakeDevice]:
+    """Return a media switch, and its device with no responses left."""
+    fake_device = FakeDevice(active_input(ORIGINAL_SOURCE))
+    sut = MediaSwitch(fake_device, input_count=INPUT_COUNT)
+    fake_device.script()
+    return (sut, fake_device)
+
+
+class TestCreation:
+    """Tests for creating a `MediaSwitch`, including input detection."""
 
     def test_initializes_state_from_device(self) -> None:
         """The input count is the highest input that the device accepts."""
         input_count = 14
-        output_count = 1
-        selected_source = 3
-        fake_device = FakeDevice()
-        response_instructions = [
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, selected_source - 1)],
-            [],  # SWITCH_VIDEO: 16
-            [],  # SWITCH_VIDEO: 15
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, input_count - 1)],
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, selected_source - 1)],
-        ]
-        fake_device.response_instructions = response_instructions
-
-        (sut, _) = self.create_media_switch(device=fake_device)
-
-        assert sut.input_count == input_count
-        assert sut.output_count == output_count
-        assert sut.selected_source == selected_source
-
-    def test_update_reloads_state_from_device(self) -> None:
-        """Updating picks up a source that was changed on the device."""
-        input_count = 16
-        output_count = 1
-        selected_source = 3
-        selected_source2 = 12
-        fake_device = FakeDevice()
-        response_instructions = [
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, selected_source - 1)],
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, input_count - 1)],
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, selected_source - 1)],
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, selected_source2 - 1)],
-        ]
-        fake_device.response_instructions = response_instructions
-
-        (sut, _) = self.create_media_switch(device=fake_device)
-
-        assert sut.input_count == input_count
-        assert sut.output_count == output_count
-        assert sut.selected_source == selected_source
-
-        # Device state changed
-        sut.update()
-
-        assert sut.input_count == input_count
-        assert sut.output_count == output_count
-        assert sut.selected_source == selected_source2
-
-    def test_selected_source_sends_switch_video_instruction(self) -> None:
-        """Selecting a source sends only the instruction to switch to it."""
-        input_count = 16
-        selected_source = 3
-        fake_device = FakeDevice()
-        response_instructions = [
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, selected_source - 1)],
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, input_count - 1)],
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, selected_source - 1)],
-        ]
-        expected = [Instruction(Command.SWITCH_VIDEO, selected_source)]
-        fake_device.response_instructions = response_instructions
-
-        (sut, _) = self.create_media_switch(device=fake_device)
-        fake_device.clear_instructions()
-
-        sut.select_source(selected_source)
-
-        assert sut.selected_source == selected_source
-        assert fake_device.processed_instructions == expected
-
-    def test_selected_source_normalizes_negative_value_to_1(self) -> None:
-        """A source below 1 selects the first input."""
-        input_count = 8
-        selected_source = -5
-        expected_source = 1
-        fake_device = FakeDevice()
-        response_instructions = [
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, expected_source - 1)],
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, input_count - 1)],
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, expected_source - 1)],
-        ]
-        expected = [Instruction(Command.SWITCH_VIDEO, expected_source)]
-        fake_device.response_instructions = response_instructions
-
-        (sut, _) = self.create_media_switch(device=fake_device)
-        fake_device.clear_instructions()
-
-        sut.select_source(selected_source)
-
-        assert sut.selected_source == expected_source
-        assert fake_device.processed_instructions == expected
-
-    def test_selected_source_normalizes_sources_above_max_to_last_input(self) -> None:
-        """A source above the input count selects the last input."""
-        input_count = 16
-        initial_source = 3
-        selected_source = 17
-        expected_source = 16
-        fake_device = FakeDevice()
-        response_instructions = [
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, initial_source - 1)],
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, input_count - 1)],
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, initial_source - 1)],
-        ]
-        expected = [Instruction(Command.SWITCH_VIDEO, expected_source)]
-        fake_device.response_instructions = response_instructions
-
-        (sut, _) = self.create_media_switch(device=fake_device)
-        fake_device.clear_instructions()
-        fake_device.response_instructions = [
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, expected_source - 1)],
-        ]
-
-        sut.select_source(selected_source)
-
-        assert sut.selected_source == expected_source
-        assert fake_device.processed_instructions == expected
-
-    def test_detection_does_not_select_input_1_when_initial_input_unknown(self) -> None:
-        """Detection has no input to restore if the device didn't report one."""
-        input_count = 4
-        expected_video_switches = list(range(16, input_count - 1, -1))
-        fake_device = FakeDevice()
-        fake_device.response_instructions = [
-            [],  # QUERY_ACTIVE_INPUT: no answer, so the starting input is unknown
-            *[[] for _ in range(16 - input_count)],  # SWITCH_VIDEO: 16..5 rejected
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, input_count - 1)],
-        ]
+        fake_device = FakeDevice(
+            active_input(ORIGINAL_SOURCE),
+            None,  # SWITCH_VIDEO: 16
+            None,  # SWITCH_VIDEO: 15
+            active_input(input_count),
+            active_input(ORIGINAL_SOURCE),
+        )
 
         sut = MediaSwitch(fake_device)
 
         assert sut.input_count == input_count
-        actual_video_switches = [
-            i.data_value
-            for i in fake_device.processed_instructions
-            if i.id == Command.SWITCH_VIDEO
+        assert sut.output_count == 1
+        assert sut.selected_source == ORIGINAL_SOURCE
+        assert fake_device.processed_instructions == [
+            QUERY,
+            switch_to(16),
+            switch_to(15),
+            switch_to(input_count),
+            switch_to(ORIGINAL_SOURCE),
         ]
-        assert actual_video_switches == expected_video_switches
+
+    def test_raises_without_switching_inputs_when_device_does_not_answer(self) -> None:
+        """Detection doesn't run, since it couldn't restore the original input."""
+        fake_device = FakeDevice()
+
+        with pytest.raises(TimeoutError):
+            MediaSwitch(fake_device)
+
+        assert fake_device.processed_instructions == [QUERY] * UPDATE_ATTEMPTS
+
+    def test_detection_restores_input_when_connection_is_lost(self) -> None:
+        """An error during detection doesn't leave another input selected."""
+        fake_device = FakeDevice(
+            active_input(ORIGINAL_SOURCE),
+            None,  # SWITCH_VIDEO: 16
+            ConnectionLostError(),
+            active_input(ORIGINAL_SOURCE),
+        )
+
+        with pytest.raises(ConnectionLostError):
+            MediaSwitch(fake_device)
+
+        assert fake_device.processed_instructions == [
+            QUERY,
+            switch_to(16),
+            switch_to(15),
+            switch_to(ORIGINAL_SOURCE),
+        ]
 
     def test_known_input_count_skips_detection(self) -> None:
         """A given input count is used without switching inputs to detect it."""
-        input_count = 8
-        selected_source = 3
-        fake_device = FakeDevice()
-        fake_device.response_instructions = [
-            [Instruction(Command.CURRENT_ACTIVE_INPUT, selected_source - 1)],
-        ]
+        fake_device = FakeDevice(active_input(ORIGINAL_SOURCE))
 
-        sut = MediaSwitch(fake_device, input_count=input_count)
+        sut = MediaSwitch(fake_device, input_count=INPUT_COUNT)
 
-        assert sut.input_count == input_count
-        assert sut.selected_source == selected_source
-        # Only the status query; no SWITCH_VIDEO probing
-        assert fake_device.processed_instructions == [
-            Instruction(Command.QUERY_ACTIVE_INPUT)
-        ]
+        assert sut.input_count == INPUT_COUNT
+        assert sut.selected_source == ORIGINAL_SOURCE
+        assert fake_device.processed_instructions == [QUERY]
 
     @pytest.mark.parametrize("input_count", [0, 17, -1])
     def test_invalid_input_count_raises(self, input_count: int) -> None:
@@ -174,6 +116,179 @@ class TestMediaSwitch:
         with pytest.raises(ValueError, match="input_count must be between"):
             MediaSwitch(FakeDevice(), input_count=input_count)
 
-    def create_media_switch(self, device: FakeDevice) -> tuple[MediaSwitch, FakeDevice]:
-        """Return a media switch that uses the device, along with the device."""
-        return (MediaSwitch(device), device)
+
+class TestUpdate:
+    """Tests for `MediaSwitch.update`."""
+
+    def test_reloads_state_from_device(self) -> None:
+        """Updating picks up a source that was changed on the device."""
+        (sut, fake_device) = create_media_switch()
+        fake_device.script(active_input(NEW_SOURCE))
+
+        sut.update()
+
+        assert sut.selected_source == NEW_SOURCE
+        assert fake_device.processed_instructions == [QUERY]
+
+    @pytest.mark.parametrize(
+        "failure",
+        [*INVALID_RESPONSES, ConnectionLostError()],
+        ids=[*INVALID_RESPONSE_IDS, "connection lost"],
+    )
+    def test_retries_after_failure(self, failure: Instruction | OSError | None) -> None:
+        """One slow or invalid response, or lost connection, isn't an error."""
+        (sut, fake_device) = create_media_switch()
+        fake_device.script(failure, active_input(NEW_SOURCE))
+
+        sut.update()
+
+        assert sut.selected_source == NEW_SOURCE
+
+    @pytest.mark.parametrize("response", INVALID_RESPONSES, ids=INVALID_RESPONSE_IDS)
+    def test_raises_without_valid_response(self, response: Instruction | None) -> None:
+        """The state is unchanged when the device never answers properly."""
+        (sut, fake_device) = create_media_switch()
+        fake_device.script(*[response] * UPDATE_ATTEMPTS, active_input(NEW_SOURCE))
+
+        with pytest.raises(TimeoutError, match="valid response"):
+            sut.update()
+
+        assert sut.selected_source == ORIGINAL_SOURCE
+        assert fake_device.processed_instructions == [QUERY] * UPDATE_ATTEMPTS
+
+    def test_raises_when_connection_keeps_failing(self) -> None:
+        """The last lost connection is reported."""
+        (sut, fake_device) = create_media_switch()
+        fake_device.script(*[ConnectionLostError()] * UPDATE_ATTEMPTS)
+
+        with pytest.raises(ConnectionLostError):
+            sut.update()
+
+        assert sut.selected_source == ORIGINAL_SOURCE
+        assert fake_device.processed_instructions == [QUERY] * UPDATE_ATTEMPTS
+
+    def test_does_not_retry_when_connecting_fails(self) -> None:
+        """A device that can't be reached is reported right away."""
+        (sut, fake_device) = create_media_switch()
+        fake_device.script(ConnectionRefusedError())
+
+        with pytest.raises(ConnectionRefusedError):
+            sut.update()
+
+        assert fake_device.processed_instructions == [QUERY]
+
+
+class TestSelectSource:
+    """Tests for `MediaSwitch.select_source`."""
+
+    @pytest.mark.parametrize(
+        ("source", "expected_source"),
+        [(4, 4), (-5, 1), (0, 1), (8, 8), (9, 8)],
+    )
+    def test_sends_nearest_valid_input(self, source: int, expected_source: int) -> None:
+        """A source outside the switch's range selects its first or last input."""
+        (sut, fake_device) = create_media_switch()
+        fake_device.script(active_input(expected_source))
+
+        sut.select_source(source)
+
+        assert sut.selected_source == expected_source
+        assert fake_device.processed_instructions == [switch_to(expected_source)]
+
+    @pytest.mark.parametrize(
+        "response",
+        [*INVALID_RESPONSES, active_input(1)],
+        ids=[*INVALID_RESPONSE_IDS, "another input"],
+    )
+    def test_succeeds_when_query_shows_that_input_changed(
+        self, response: Instruction | None
+    ) -> None:
+        """The switch can change input without confirming it in time."""
+        (sut, fake_device) = create_media_switch()
+        fake_device.script(response, active_input(NEW_SOURCE))
+
+        sut.select_source(NEW_SOURCE)
+
+        assert sut.selected_source == NEW_SOURCE
+        assert fake_device.processed_instructions == [switch_to(NEW_SOURCE), QUERY]
+
+    def test_raises_when_query_shows_another_input(self) -> None:
+        """The error names both inputs, and the state is what was reported."""
+        (sut, fake_device) = create_media_switch()
+        reported_source = 2
+        fake_device.script(None, active_input(reported_source))
+
+        with pytest.raises(OSError, match=r"change to input 4\. Input 2 is selected"):
+            sut.select_source(NEW_SOURCE)
+
+        assert sut.selected_source == reported_source
+
+    def test_raises_when_switch_stays_silent(self) -> None:
+        """Silence after both the request and the queries is an error."""
+        (sut, _) = create_media_switch()
+
+        with pytest.raises(TimeoutError):
+            sut.select_source(NEW_SOURCE)
+
+        assert sut.selected_source == ORIGINAL_SOURCE
+
+    def test_raises_when_connection_is_lost(self) -> None:
+        """The request isn't sent again."""
+        (sut, fake_device) = create_media_switch()
+        fake_device.script(ConnectionLostError())
+
+        with pytest.raises(ConnectionLostError):
+            sut.select_source(NEW_SOURCE)
+
+        assert sut.selected_source == ORIGINAL_SOURCE
+        assert fake_device.processed_instructions == [switch_to(NEW_SOURCE)]
+
+
+def mute_buzzer(sut: MediaSwitch) -> None:
+    """Mute the buzzer."""
+    sut.set_buzzer_muting(mute_buzzer=True)
+
+
+def unmute_buzzer(sut: MediaSwitch) -> None:
+    """Unmute the buzzer."""
+    sut.set_buzzer_muting(mute_buzzer=False)
+
+
+def set_led_timeout(sut: MediaSwitch) -> None:
+    """Set the LED timeout to 30 seconds."""
+    sut.set_led_timeout_seconds(30)
+
+
+@pytest.mark.parametrize(
+    ("change_setting", "instruction"),
+    [
+        (mute_buzzer, Instruction(Command.MUTE_BUZZER, 0)),
+        (unmute_buzzer, Instruction(Command.MUTE_BUZZER, 1)),
+        (set_led_timeout, Instruction(Command.LED_TIMEOUT_SECONDS, 30)),
+    ],
+    ids=["mute buzzer", "unmute buzzer", "LED timeout"],
+)
+class TestSettings:
+    """Tests for the settings, which a switch never responds to."""
+
+    def test_accepts_silence(
+        self, change_setting: Callable[[MediaSwitch], None], instruction: Instruction
+    ) -> None:
+        """A setting is sent once, and needs no response."""
+        (sut, fake_device) = create_media_switch()
+
+        change_setting(sut)
+
+        assert fake_device.processed_instructions == [instruction]
+
+    def test_raises_when_connection_is_lost(
+        self, change_setting: Callable[[MediaSwitch], None], instruction: Instruction
+    ) -> None:
+        """The setting may not have reached the switch."""
+        (sut, fake_device) = create_media_switch()
+        fake_device.script(ConnectionLostError())
+
+        with pytest.raises(ConnectionLostError):
+            change_setting(sut)
+
+        assert fake_device.processed_instructions == [instruction]

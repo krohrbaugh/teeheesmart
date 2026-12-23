@@ -1,6 +1,5 @@
 """Tests for Hex protocol instructions and TCP communication."""
 
-import logging
 import random
 import socket
 
@@ -10,6 +9,7 @@ from teeheesmart.hex.io import (
     _VALID_RANGE,
     Codec,
     Command,
+    ConnectionLostError,
     Instruction,
     TcpDevice,
     TcpEndpoint,
@@ -141,6 +141,30 @@ class TestCodec:
 
         assert result == instruction
 
+    def test_decode_ignores_last_byte(self) -> None:
+        """A real HSW-1601 ends replies differently from TESmart's documents."""
+        expected = Instruction(Command.CURRENT_ACTIVE_INPUT, 15)
+
+        result = Codec.decode(b"\xaa\xbb\x03\x11\x0f\x25")
+
+        assert result == expected
+
+    @pytest.mark.parametrize(
+        "data",
+        [
+            b"\xab\xbb\x03\x11\x00\x16",
+            b"\xaa\xbc\x03\x11\x00\x16",
+            b"\xaa\xbb\x04\x11\x00\x16",
+            b"\xaa\xbb\x03\x11\x00",
+            b"\xaa\xbb\x03\x11\xff\x15",
+        ],
+        ids=["first byte", "second byte", "third byte", "too short", "value"],
+    )
+    def test_decode_raises_when_invalid(self, data: bytes) -> None:
+        """Bytes with a wrong header, length or value are rejected."""
+        with pytest.raises(ValueError, match=r"Not a Hex instruction|Valid values"):
+            Codec.decode(data)
+
 
 class TestTcpEndpoint:
     """Tests for `TcpEndpoint`."""
@@ -227,91 +251,135 @@ class TestTcpDevice:
         assert captured_connect_timeout == expected_timeout
         assert fake_socket.timeout == expected_timeout
 
-    def test_process_dispatches_single_instruction(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A single instruction doesn't need to be in a list."""
-        instruction = Instruction(Command.QUERY_ACTIVE_INPUT)
-        expected_bytes = Codec.encode(instruction)
-        fake_socket = self.stub_socket(monkeypatch)
+    def test_process_sends_instruction(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The encoded instruction is sent to the device."""
+        fake_socket = self.stub_socket(monkeypatch, FakeSocket())
         sut = self.create_device()
 
-        sut.process(instruction)
+        sut.process(Instruction(Command.SWITCH_VIDEO, 2))
 
-        assert fake_socket.request_bytes[0] == expected_bytes
+        assert fake_socket.request_bytes == [b"\xaa\xbb\x03\x01\x02\xee"]
 
-    def test_process_dispatches_multiple_instruction(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Instructions are sent one at a time, in order."""
-        instruction1 = Instruction(Command.QUERY_ACTIVE_INPUT)
-        expected_bytes1 = Codec.encode(instruction1)
-        instruction2 = Instruction(Command.SWITCH_VIDEO, 1)
-        expected_bytes2 = Codec.encode(instruction2)
-        instruction3 = Instruction(Command.MUTE_BUZZER, data_value=True)
-        expected_bytes3 = Codec.encode(instruction3)
-        instructions = [instruction1, instruction2, instruction3]
-        fake_socket = self.stub_socket(monkeypatch)
-        sut = self.create_device()
-
-        sut.process(instructions)
-
-        assert fake_socket.send_count == len(instructions)
-        assert fake_socket.request_bytes[0] == expected_bytes1
-        assert fake_socket.request_bytes[1] == expected_bytes2
-        assert fake_socket.request_bytes[2] == expected_bytes3
-
-    def test_process_continues_without_erroring_when_no_response_received(
-        self, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A timeout is logged, and the remaining instructions are still sent."""
-        caplog.set_level(logging.INFO)
-        instruction1 = Instruction(Command.QUERY_ACTIVE_INPUT)
-        instruction2 = Instruction(Command.SWITCH_VIDEO)
-        instruction3 = Instruction(Command.MUTE_BUZZER, data_value=True)
-        instructions = [instruction1, instruction2, instruction3]
-        fake_socket = self.stub_socket(monkeypatch)
-        fake_socket.should_timeout = True
-        sut = self.create_device()
-
-        result = sut.process(instructions)
-
-        assert "Timed out" in caplog.text
-        assert fake_socket.send_count == len(instructions)
-        assert len(result) == 0
-
-    def test_process_returns_response_instructions(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_process_returns_response(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The device's response is returned as an instruction."""
-        response_bytes = b"\xaa\xbb\x03\x11\x05\xee"
-        instruction = Instruction(Command.QUERY_ACTIVE_INPUT)
-        expected_results = [
-            Instruction(Command.CURRENT_ACTIVE_INPUT, 5),
-        ]
-        fake_socket = self.stub_socket(monkeypatch)
-        fake_socket.response_bytes = response_bytes
+        self.stub_socket(monkeypatch, FakeSocket(b"\xaa\xbb\x03\x11\x05\x1b"))
         sut = self.create_device()
 
-        results = sut.process(instruction)
+        result = sut.process(Instruction(Command.QUERY_ACTIVE_INPUT))
 
-        assert results == expected_results
+        assert result == Instruction(Command.CURRENT_ACTIVE_INPUT, 5)
+
+    def test_process_joins_response_that_arrives_in_pieces(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A real HSW-1601 sends 4 bytes, and then the other 2."""
+        self.stub_socket(monkeypatch, FakeSocket(b"\xaa\xbb\x03\x11", b"\x05\x1b"))
+        sut = self.create_device()
+
+        result = sut.process(Instruction(Command.QUERY_ACTIVE_INPUT))
+
+        assert result == Instruction(Command.CURRENT_ACTIVE_INPUT, 5)
+
+    @pytest.mark.parametrize(
+        "received",
+        [
+            [],
+            [b"\xaa\xbb\x03\x11"],
+            [b"\xaa\xbb\x04\x11\x05\x1b"],
+            [b"\xaa\xbb\x03\x11\xff\x15"],
+        ],
+        ids=["silence", "partial", "wrong header", "invalid value"],
+    )
+    def test_process_returns_none_without_valid_response(
+        self, monkeypatch: pytest.MonkeyPatch, received: list[bytes]
+    ) -> None:
+        """The caller decides whether a missing response is a failure."""
+        fake_socket = self.stub_socket(monkeypatch, FakeSocket(*received))
+        sut = self.create_device()
+
+        result = sut.process(Instruction(Command.QUERY_ACTIVE_INPUT))
+
+        assert result is None
+        assert fake_socket.was_closed
+
+    @pytest.mark.parametrize(
+        "fake_socket",
+        [
+            FakeSocket(send_error=BrokenPipeError()),
+            FakeSocket(send_error=TimeoutError()),
+            FakeSocket(ConnectionResetError()),
+            FakeSocket(b""),
+            FakeSocket(b"\xaa\xbb\x03\x11", b""),
+        ],
+        ids=[
+            "sending fails",
+            "sending times out",
+            "reset",
+            "closed",
+            "closed partway through response",
+        ],
+    )
+    def test_process_raises_when_connection_is_lost(
+        self, monkeypatch: pytest.MonkeyPatch, fake_socket: FakeSocket
+    ) -> None:
+        """Losing the connection is an error, unlike silence."""
+        self.stub_socket(monkeypatch, fake_socket)
+        sut = self.create_device()
+
+        with pytest.raises(ConnectionLostError, match="Lost connection to localhost"):
+            sut.process(Instruction(Command.MUTE_BUZZER, 0))
+
+        assert fake_socket.was_closed
+
+    def test_process_raises_when_connecting_fails(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A failure to connect is raised as is."""
+
+        def refuse_connection(*_: object, **__: object) -> FakeSocket:
+            raise ConnectionRefusedError
+
+        monkeypatch.setattr(socket, "create_connection", refuse_connection)
+        sut = self.create_device()
+
+        with pytest.raises(ConnectionRefusedError):
+            sut.process(Instruction(Command.QUERY_ACTIVE_INPUT))
+
+    def test_process_does_not_hide_unexpected_errors(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An error that isn't about communication is raised as is."""
+        fake_socket = self.stub_socket(monkeypatch, FakeSocket())
+
+        def fail(_: int) -> bytes:
+            msg = "bug"
+            raise RuntimeError(msg)
+
+        monkeypatch.setattr(fake_socket, "recv", fail)
+        sut = self.create_device()
+
+        with pytest.raises(RuntimeError, match="bug"):
+            sut.process(Instruction(Command.QUERY_ACTIVE_INPUT))
+
+        assert fake_socket.was_closed
 
     def test_process_closes_connection_when_complete(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The connection is closed after the instructions are sent."""
-        instruction = Instruction(Command.QUERY_ACTIVE_INPUT)
-        fake_socket = self.stub_socket(monkeypatch)
+        """The connection is closed after the response is received."""
+        fake_socket = self.stub_socket(
+            monkeypatch, FakeSocket(FakeSocket.FAKE_INSTRUCTION_BYTES)
+        )
         sut = self.create_device()
 
-        sut.process(instruction)
+        sut.process(Instruction(Command.QUERY_ACTIVE_INPUT))
 
         assert fake_socket.was_closed
 
-    def stub_socket(self, patch: pytest.MonkeyPatch) -> FakeSocket:
-        """Replace new connections with a fake socket, and return it."""
-        fake_socket = FakeSocket()
+    def stub_socket(
+        self, patch: pytest.MonkeyPatch, fake_socket: FakeSocket
+    ) -> FakeSocket:
+        """Replace new connections with the fake socket, and return it."""
 
         def create_connection(*_: object, **__: object) -> FakeSocket:
             return fake_socket

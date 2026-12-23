@@ -20,6 +20,25 @@ media_switch.update()  # Refreshes device state
 
 See `src/teeheesmart/media_switch.py` for full `MediaSwitch` capabilities.
 
+### Errors
+
+Creating a media switch and calling its methods raise an `OSError`, such as
+`TimeoutError`, when communicating with the switch fails:
+
+```py
+try:
+    media_switch.select_source(3)
+except OSError as error:
+    print(f"Couldn't change input: {error}")
+```
+
+- `update()`, and creating a media switch, raise if the switch doesn't answer after
+  three tries.
+- `select_source()` raises if the switch didn't change to the input.
+- `set_buzzer_muting()` and `set_led_timeout_seconds()` only raise if the connection
+  fails. Switches never confirm these settings, so there's no way to tell whether they
+  were applied.
+
 ### Simulated switch
 
 Installing the library also adds a `teeheesmart` command, which can run a
