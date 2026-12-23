@@ -22,7 +22,6 @@ fixture-parentheses = false
 
 [lint.per-file-ignores]
 "tests/**" = [
-    "D1", # Test names describe the tests, so docstrings are optional
     "S101", # Asserts allowed in tests
     "S311", # Random test values don't need to be cryptographically secure
 ]
