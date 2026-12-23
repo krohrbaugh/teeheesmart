@@ -1,6 +1,6 @@
 """Interface that every media switch implements."""
 
-from enum import Enum, unique
+from enum import Enum, auto, unique
 from typing import Protocol
 
 
@@ -8,9 +8,8 @@ from typing import Protocol
 class Buzzer(Enum):
     """Whether a switch's buzzer makes a sound."""
 
-    # Not the protocol's 0 and 1, which would make `Buzzer(True)` mean unmute
-    MUTED = "muted"
-    UNMUTED = "unmuted"
+    MUTED = auto()
+    UNMUTED = auto()
 
 
 @unique
