@@ -20,6 +20,9 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 
+[project.scripts]
+teeheesmart = "teeheesmart._cli:main"
+
 [project.urls]
 "Homepage" = "https://github.com/krohrbaugh/teeheesmart"
 "Bug Tracker" = "https://github.com/krohrbaugh/teeheesmart/issues"

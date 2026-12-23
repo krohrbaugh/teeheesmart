@@ -20,6 +20,25 @@ media_switch.update()  # Refreshes device state
 
 See `src/teeheesmart/media_switch.py` for full `MediaSwitch` capabilities.
 
+### Simulated switch
+
+Installing the library also adds a `teeheesmart` command, which can run a
+simulated switch to try things out without a real one:
+
+```sh
+# Run a 16-input switch on 127.0.0.1:5000, until stopped with Ctrl+C
+teeheesmart simulate
+
+# Choose the port and number of inputs
+teeheesmart simulate --port 5001 --inputs 8
+
+# Show every command and its options
+teeheesmart help
+```
+
+The simulated switch only imitates a real one, and always works properly. It
+doesn't replace testing with a real switch.
+
 ### Device URL format
 
 The URL takes the form of `<scheme>://<host>:<port>#<protocol>` with all
