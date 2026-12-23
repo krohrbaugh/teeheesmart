@@ -25,7 +25,8 @@ class MediaSwitch(MediaSwitchProtocol):
           input_count (int | None): Number of inputs, if already known. When
             omitted, it is detected by selecting inputs from the highest down
             until the device accepts one, which visibly switches the connected
-            displays. Callers that create instances repeatedly should detect it
+            displays. The next input up is then tried again, in case its answer
+            was only slow. Callers that create instances repeatedly should detect it
             once and pass it in.
 
         Raises:
@@ -186,13 +187,45 @@ class MediaSwitch(MediaSwitchProtocol):
     def _determine_input_count(self) -> None:
         prev_selected_source = self.selected_source
         try:
-            # The switch only answers requests for inputs it has, so the first
-            # answer is from the highest one
-            for source in range(MAX_SUPPORTED_INPUTS, 0, -1):
-                reported_source = self._try_select_source(source)
-                if reported_source is not None:
-                    self._input_count = reported_source
-                    break
+            self._input_count = self._find_highest_input(prev_selected_source)
         finally:
             # Also after an error, so that displays aren't left on another input
             self.select_source(prev_selected_source)
+
+    def _find_highest_input(self, known_source: int) -> int:
+        """
+        Return the highest input that the switch has, by selecting inputs.
+
+        The switch only answers requests for inputs it has, but can also be slow
+        to answer those, so silence doesn't prove that an input is missing.
+
+        Args:
+          known_source (int): Input that the switch is known to have.
+
+        Raises:
+          OSError: Communicating with the switch failed, or it didn't answer
+            requests for inputs that it should have.
+
+        """
+        # The input below the known one gives a slow switch a second chance
+        lowest_source = max(known_source - 1, 1)
+        for source in range(MAX_SUPPORTED_INPUTS, lowest_source - 1, -1):
+            reported_source = self._try_select_source(source)
+            # A lower input can be reported when it's selected on the switch itself
+            if reported_source is not None and reported_source >= source:
+                highest_source = max(reported_source, known_source)
+                break
+        else:
+            msg = (
+                "Couldn't detect the number of inputs, because the switch didn't "
+                "answer requests to change input. A longer timeout may help"
+            )
+            raise TimeoutError(msg)
+
+        # Try the inputs above again, in case their answers were only slow
+        while highest_source < MAX_SUPPORTED_INPUTS:
+            reported_source = self._try_select_source(highest_source + 1)
+            if reported_source is None or reported_source <= highest_source:
+                break
+            highest_source = reported_source
+        return highest_source
