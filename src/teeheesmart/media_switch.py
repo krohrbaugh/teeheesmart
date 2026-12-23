@@ -1,6 +1,6 @@
 """Interface that every media switch implements."""
 
-from enum import Enum, StrEnum, auto, unique
+from enum import IntEnum, StrEnum, auto, unique
 from typing import Protocol
 
 
@@ -13,7 +13,7 @@ class Buzzer(StrEnum):
 
 
 @unique
-class LedTimeout(Enum):
+class LedTimeout(IntEnum):
     """How long a switch's LEDs stay on, with values in seconds."""
 
     NEVER = 0  # Never time out, so the LEDs stay on permanently
