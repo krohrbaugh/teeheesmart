@@ -78,8 +78,10 @@ script/test
 
 # Lint, format and type check the code
 #
-# Fixes what it can. Also lints the scripts if they have changes, or always with
-# `--all`, which needs ShellCheck (https://www.shellcheck.net/) to be installed.
+# Fixes what it can. Also lints the scripts if they have changes, which needs
+# ShellCheck (https://www.shellcheck.net/) to be installed. With `--all`, it
+# always lints them, and checks that the Python version settings match the
+# minimum in `pyproject.toml`.
 script/check
 
 # Run unit tests and watch for changes

@@ -4,7 +4,8 @@
 #
 # Usage: script/check [--all]
 #
-#   --all  Also lint scripts when script/ has no changes
+#   --all  Also check that the Python version settings match the minimum in
+#          pyproject.toml, and lint scripts even when script/ has no changes
 #
 set -e
 set -o pipefail
@@ -22,6 +23,14 @@ done
 
 PROJECT_DIR=$(git rev-parse --show-toplevel)
 cd "$PROJECT_DIR"
+
+# Check Python version settings first (with --all), since a wrong version can
+# make the other checks fail
+if [ "$all" = true ]; then
+  echo "python version: checking . . ."
+  python3 tools/check_python_version.py
+  echo
+fi
 
 # Lint Python
 echo "ruff: linting . . ."

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:best-practices"
+  ],
+  "minimumReleaseAge": "3 days",
+  "osvVulnerabilityAlerts": true,
+  "dependencyDashboard": {
+    "osvVulnerabilitySummary": "all"
+  },
+  "pre-commit": {
+    "enabled": true
+  },
+  "packageRules": [
+    {
+      "description": "The minimum Python version is raised deliberately, not when a new Python is released, so only patch updates are allowed. To raise it, update pyproject.toml, .tool-versions, .ruff.toml and pyrefly.toml together: tools/check_python_version.py fails until they agree",
+      "matchDepNames": ["python"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
+      "description": "codespell is pinned in requirements_lint.txt for CI and in .pre-commit-config.yaml for the git hook, so both are upgraded together",
+      "matchPackageNames": ["codespell", "codespell-project/codespell"],
+      "groupName": "codespell"
+    },
+    {
+      "description": "ruff is pinned in requirements_lint.txt for CI and in .pre-commit-config.yaml for the git hook, so both are upgraded together",
+      "matchPackageNames": ["ruff", "astral-sh/ruff-pre-commit"],
+      "groupName": "ruff"
+    }
+  ]
+}
