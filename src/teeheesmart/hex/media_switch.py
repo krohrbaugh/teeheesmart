@@ -13,7 +13,7 @@ MAX_SUPPORTED_INPUTS = 16
 # Times to send a status query before giving up, since a reply can be slow
 UPDATE_ATTEMPTS = 3
 
-BUZZER_VALUES = {Buzzer.MUTE: 0, Buzzer.UNMUTE: 1}
+BUZZER_VALUES = {Buzzer.MUTED: 0, Buzzer.UNMUTED: 1}
 
 
 class MediaSwitch(MediaSwitchProtocol):
@@ -80,7 +80,7 @@ class MediaSwitch(MediaSwitchProtocol):
         Mute or unmute the buzzer.
 
         Args:
-          buzzer (Buzzer): `Buzzer.MUTE` or `Buzzer.UNMUTE`.
+          buzzer (Buzzer): `Buzzer.MUTED` or `Buzzer.UNMUTED`.
 
         Raises:
           OSError: Communicating with the switch failed.

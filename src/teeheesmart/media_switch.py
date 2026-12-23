@@ -9,8 +9,8 @@ class Buzzer(Enum):
     """Whether a switch's buzzer makes a sound."""
 
     # Not the protocol's 0 and 1, which would make `Buzzer(True)` mean unmute
-    MUTE = "mute"
-    UNMUTE = "unmute"
+    MUTED = "muted"
+    UNMUTED = "unmuted"
 
 
 @unique
@@ -55,7 +55,7 @@ class MediaSwitch(Protocol):
         Mute or unmute the buzzer.
 
         Args:
-          buzzer (Buzzer): `Buzzer.MUTE` or `Buzzer.UNMUTE`.
+          buzzer (Buzzer): `Buzzer.MUTED` or `Buzzer.UNMUTED`.
 
         Raises:
           ValueError: The value isn't one of the `Buzzer` values.

@@ -346,12 +346,12 @@ class TestSelectSource:
 
 def mute_buzzer(sut: MediaSwitch) -> None:
     """Mute the buzzer."""
-    sut.set_buzzer(Buzzer.MUTE)
+    sut.set_buzzer(Buzzer.MUTED)
 
 
 def unmute_buzzer(sut: MediaSwitch) -> None:
     """Unmute the buzzer."""
-    sut.set_buzzer(Buzzer.UNMUTE)
+    sut.set_buzzer(Buzzer.UNMUTED)
 
 
 def set_led_timeout(sut: MediaSwitch) -> None:

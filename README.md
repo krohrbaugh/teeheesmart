@@ -21,7 +21,7 @@ media_switch.update()  # Refreshes device state
 # NEVER, which keeps them on permanently.
 media_switch.set_led_timeout(LedTimeout.SECONDS_10)
 
-media_switch.set_buzzer(Buzzer.MUTE)  # Buzzer.UNMUTE turns it back on
+media_switch.set_buzzer(Buzzer.MUTED)  # Buzzer.UNMUTED turns it back on
 ```
 
 See `src/teeheesmart/media_switch.py` for full `MediaSwitch` capabilities.
