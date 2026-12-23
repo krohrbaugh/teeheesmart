@@ -106,8 +106,8 @@ class TestRespond:
         """
         Settings are logged, but don't get a reply.
 
-        The documents don't mention a reply. A real switch didn't reply to
-        unmuting the buzzer; the other settings weren't checked.
+        The documents don't mention a reply. A real switch applied each of these
+        settings without replying.
         """
         caplog.set_level("INFO")
 
