@@ -203,11 +203,11 @@ class TestTcpEndpoint:
 
         assert sut.timeout_sec == expected
 
-    def test_timeout_returns_none_when_none_provided(self) -> None:
-        """A timeout of None is kept, rather than replaced by the default."""
+    def test_timeout_returns_default_when_none_provided(self) -> None:
+        """A timeout of None means the default, as it does for the port."""
         sut = TcpEndpoint(self._host, gen_port(), None)
 
-        assert sut.timeout_sec is None
+        assert sut.timeout_sec == TcpEndpoint.DEFAULT_TIMEOUT_SEC
 
     def test_timeout_returns_default_when_elided(self) -> None:
         """Leaving out the timeout means the default timeout."""
@@ -331,11 +331,13 @@ class TestTcpDevice:
 
         assert fake_socket.was_closed
 
-    @pytest.mark.parametrize("timeout_sec", [0.01, 5.0, None])
-    def test_send_waits_for_a_fixed_time(
-        self, monkeypatch: pytest.MonkeyPatch, timeout_sec: float | None
+    @pytest.mark.parametrize(
+        ("timeout_sec", "wait_sec"), [(0.2, 0.04), (0.25, 0.05), (0.5, 0.1)]
+    )
+    def test_send_waits_for_part_of_the_timeout(
+        self, monkeypatch: pytest.MonkeyPatch, timeout_sec: float, wait_sec: float
     ) -> None:
-        """The endpoint's timeout only applies until the instruction is sent."""
+        """The full timeout only applies until the instruction is sent."""
         fake_socket = FakeSocket()
         timeouts: dict[str, float | None] = {}
 
@@ -361,7 +363,7 @@ class TestTcpDevice:
         assert timeouts == {
             "connect": timeout_sec,
             "send": timeout_sec,
-            "wait": TcpDevice.SEND_WAIT_SEC,
+            "wait": pytest.approx(wait_sec),
         }
         assert fake_socket.request_bytes == [b"\xaa\xbb\x03\x02\x00\xee"]
         assert fake_socket.was_closed

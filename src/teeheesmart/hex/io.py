@@ -170,7 +170,7 @@ class TcpEndpoint:
         self,
         host: str,
         port: int | None = None,
-        timeout_sec: float | None = DEFAULT_TIMEOUT_SEC,
+        timeout_sec: float | None = None,
     ) -> None:
         """
         Create endpoint for the device at the specified host.
@@ -179,7 +179,7 @@ class TcpEndpoint:
           host (str): Host name or IP address of the device.
           port (int | None): TCP port. Default: None, which uses `DEFAULT_PORT`.
           timeout_sec (float | None): Timeout, in seconds, for connecting and for
-            each response. None waits indefinitely.
+            each response. Default: None, which uses `DEFAULT_TIMEOUT_SEC`.
 
         """
         self._host = host
@@ -187,7 +187,10 @@ class TcpEndpoint:
             self._port = TcpEndpoint.DEFAULT_PORT
         else:
             self._port = port
-        self._timeout_sec = timeout_sec
+        if timeout_sec is None:
+            self._timeout_sec = TcpEndpoint.DEFAULT_TIMEOUT_SEC
+        else:
+            self._timeout_sec = timeout_sec
 
     @property
     def host(self) -> str:
@@ -200,8 +203,8 @@ class TcpEndpoint:
         return self._port
 
     @property
-    def timeout_sec(self) -> float | None:
-        """Timeout, in seconds, or None to wait indefinitely."""
+    def timeout_sec(self) -> float:
+        """Timeout, in seconds, for connecting and for each response."""
         return self._timeout_sec
 
 
@@ -217,10 +220,10 @@ class TcpDevice:
     the response to a later instruction.
     """
 
-    # Time to keep the connection open after sending an instruction that the
-    # device never responds to. It's how a lost connection is noticed, since
-    # sending succeeds before the device has received anything.
-    SEND_WAIT_SEC: float = 0.050
+    # Part of the timeout to keep the connection open for after sending an
+    # instruction that the device never responds to. It's how a lost connection is
+    # noticed, since sending succeeds before the device has received anything.
+    SEND_WAIT_RATIO: float = 0.2
 
     def __init__(
         self,
@@ -260,8 +263,8 @@ class TcpDevice:
         """
         Send an instruction that the device never responds to, such as a setting.
 
-        This waits for `SEND_WAIT_SEC` after sending, whatever the endpoint's
-        timeout is. No error doesn't mean that the device applied the instruction.
+        This waits for `SEND_WAIT_RATIO` of the endpoint's timeout after sending.
+        No error doesn't mean that the device applied the instruction.
 
         Raises:
           ConnectionLostError: The connection failed while sending, or during the
@@ -271,7 +274,7 @@ class TcpDevice:
         """
         with self._connection_for(instruction) as conn:
             conn.sendall(Codec.encode(instruction))
-            conn.settimeout(self.SEND_WAIT_SEC)
+            conn.settimeout(self._endpoint.timeout_sec * self.SEND_WAIT_RATIO)
             with contextlib.suppress(TimeoutError):
                 self._receive_chunk(conn, Instruction.SIZE_BYTES)
 

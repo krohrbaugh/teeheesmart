@@ -63,9 +63,9 @@ A longer timeout also makes input detection slower, since it takes the whole tim
 for each missing input that it tries. For an 8-input switch, that's about 2 seconds by
 default, and 9 seconds with a timeout of 1 second.
 
-Switches never reply to `set_buzzer()` and `set_led_timeout()`, so these only use the
-timeout to connect. After sending, they always wait 0.05 seconds, to notice if the
-connection fails.
+Switches never reply to `set_buzzer()` and `set_led_timeout()`. After sending, these
+wait for 20% of the timeout, to notice if the connection fails. That's 0.05 seconds by
+default, and 0.2 seconds with a timeout of 1 second.
 
 ### Errors
 
