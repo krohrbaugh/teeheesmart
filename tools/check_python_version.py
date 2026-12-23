@@ -23,6 +23,7 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 
 TOOL_VERSIONS_PYTHON_PATTERN = re.compile(r"^python\s+(?P<version>\S+)", re.MULTILINE)
 TOOL_VERSIONS = ".tool-versions"
+CLASSIFIER_PATTERN = re.compile(r"Programming Language :: Python :: (\d+\.\d+)")
 WORKFLOW_PYTHON_PATTERN = re.compile(
     r"^\s*(?P<key>python-version(?:-file)?):\s*(?P<value>.*?)\s*$", re.MULTILINE
 )
@@ -77,6 +78,18 @@ def _pyrefly(minor: str) -> Mismatch | None:
     return None
 
 
+def _classifiers(minor: str) -> Mismatch | None:
+    """Compare the lowest version, since later ones may be listed too."""
+    path = "pyproject.toml"
+    classifiers = tomllib.loads(_read(path))["project"].get("classifiers", [])
+    matches = map(CLASSIFIER_PATTERN.fullmatch, classifiers)
+    versions = [Version(match[1]) for match in matches if match]
+    found = str(min(versions)) if versions else "no Python version"
+    if found != minor:
+        return Mismatch(f"{path} classifiers", found, minor)
+    return None
+
+
 def _workflows() -> list[Mismatch]:
     expected = f'python-version-file: "{TOOL_VERSIONS}"'
     mismatches: list[Mismatch] = []
@@ -97,6 +110,7 @@ def find_mismatches(minimum: Version) -> list[Mismatch]:
     checks = [
         _tool_versions(minimum),
         _pyrefly(minor),
+        _classifiers(minor),
     ]
     return [mismatch for mismatch in checks if mismatch] + _workflows()
 

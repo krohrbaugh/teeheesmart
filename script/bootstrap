@@ -24,5 +24,5 @@ fi
 if [[ "$venv_created" == "true" ]]; then
   echo
   echo "WARN: Python virtual environment was created."
-  echo "  Activate it with '$(basename "$VENV_DIR")/bin/activate' before running 'scripts/setup'."
+  echo "  Activate it with 'source $(basename "$VENV_DIR")/bin/activate' before running 'script/setup'."
 fi
