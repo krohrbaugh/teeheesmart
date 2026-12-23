@@ -5,7 +5,11 @@ from typing import TYPE_CHECKING
 import pytest
 
 from teeheesmart.hex.io import Command, ConnectionLostError, Instruction
-from teeheesmart.hex.media_switch import UPDATE_ATTEMPTS, MediaSwitch
+from teeheesmart.hex.media_switch import (
+    MAX_SUPPORTED_INPUTS,
+    UPDATE_ATTEMPTS,
+    MediaSwitch,
+)
 
 from .fakes import FakeDevice
 
@@ -56,6 +60,7 @@ class TestCreation:
             None,  # SWITCH_VIDEO: 16
             None,  # SWITCH_VIDEO: 15
             active_input(input_count),
+            None,  # SWITCH_VIDEO: 15, again
             active_input(ORIGINAL_SOURCE),
         )
 
@@ -69,7 +74,91 @@ class TestCreation:
             switch_to(16),
             switch_to(15),
             switch_to(input_count),
+            switch_to(15),
             switch_to(ORIGINAL_SOURCE),
+        ]
+
+    @pytest.mark.parametrize("slow_count", [1, 2, 3])
+    def test_slow_answers_do_not_change_input_count(self, slow_count: int) -> None:
+        """Inputs that didn't answer in time are tried again."""
+        slow_sources = range(16, 16 - slow_count, -1)
+        fake_device = FakeDevice(
+            active_input(ORIGINAL_SOURCE),
+            *[None for _ in slow_sources],
+            active_input(16 - slow_count),
+            *[active_input(source) for source in reversed(slow_sources)],
+            active_input(ORIGINAL_SOURCE),
+        )
+
+        sut = MediaSwitch(fake_device)
+
+        assert sut.input_count == MAX_SUPPORTED_INPUTS
+        assert sut.selected_source == ORIGINAL_SOURCE
+        assert fake_device.processed_instructions == [
+            QUERY,
+            *[switch_to(source) for source in slow_sources],
+            switch_to(16 - slow_count),
+            *[switch_to(source) for source in reversed(slow_sources)],
+            switch_to(ORIGINAL_SOURCE),
+        ]
+
+    def test_report_of_lower_input_is_not_an_answer(self) -> None:
+        """An input selected on the switch itself isn't taken for the highest."""
+        fake_device = FakeDevice(
+            active_input(ORIGINAL_SOURCE),
+            active_input(NEW_SOURCE),  # SWITCH_VIDEO: 16
+            active_input(15),
+            active_input(16),
+            active_input(ORIGINAL_SOURCE),
+        )
+
+        sut = MediaSwitch(fake_device)
+
+        assert sut.input_count == MAX_SUPPORTED_INPUTS
+        assert sut.selected_source == ORIGINAL_SOURCE
+
+    def test_input_count_includes_original_input(self) -> None:
+        """The original input exists, even if only the one below it answers."""
+        original_source = 15
+        fake_device = FakeDevice(
+            active_input(original_source),
+            None,  # SWITCH_VIDEO: 16
+            None,  # SWITCH_VIDEO: 15
+            active_input(14),
+            None,  # SWITCH_VIDEO: 16, again
+            active_input(original_source),
+        )
+
+        sut = MediaSwitch(fake_device)
+
+        assert sut.input_count == original_source
+        assert sut.selected_source == original_source
+        assert fake_device.processed_instructions == [
+            QUERY,
+            *[switch_to(source) for source in (16, 15, 14, 16, 15)],
+        ]
+
+    @pytest.mark.parametrize(
+        ("original_source", "lowest_source"), [(16, 15), (7, 6), (2, 1), (1, 1)]
+    )
+    def test_raises_when_no_input_is_accepted(
+        self, original_source: int, lowest_source: int
+    ) -> None:
+        """Detection stops one below the original input, and restores it."""
+        requests = [switch_to(source) for source in range(16, lowest_source - 1, -1)]
+        fake_device = FakeDevice(
+            active_input(original_source),
+            *[None for _ in requests],
+            active_input(original_source),
+        )
+
+        with pytest.raises(TimeoutError, match="number of inputs"):
+            MediaSwitch(fake_device)
+
+        assert fake_device.processed_instructions == [
+            QUERY,
+            *requests,
+            switch_to(original_source),
         ]
 
     def test_raises_without_switching_inputs_when_device_does_not_answer(self) -> None:
