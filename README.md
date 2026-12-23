@@ -11,11 +11,11 @@ integration.
 ```py
 from teeheesmart import get_media_switch
 
-device_url = '10.0.0.1'
+device_url = "10.0.0.1"
 media_switch = get_media_switch(device_url)
 
-media_switch.select_source(3) # Change to input 3
-media_switch.update() # Refreshes device state
+media_switch.select_source(3)  # Change to input 3
+media_switch.update()  # Refreshes device state
 ```
 
 See `src/teeheesmart/media_switch.py` for full `MediaSwitch` capabilities.
@@ -70,11 +70,17 @@ script/bootstrap
 # Install Python dependencies
 #
 # Also installs the library as an editable path, so that it can be loaded in the
-# REPL and `pytest`.
+# REPL and `pytest`, and sets up the pre-commit hooks.
 script/setup
 
 # Run unit tests
 script/test
+
+# Lint, format and type check the code
+#
+# Fixes what it can. Also lints the scripts if they have changes, or always with
+# `--all`, which needs ShellCheck (https://www.shellcheck.net/) to be installed.
+script/check
 
 # Run unit tests and watch for changes
 ptw .
@@ -90,7 +96,14 @@ script/publish_test # => TestPyPI
 script/publish # => PyPI
 ```
 
+Every pull request runs the unit tests, [Ruff][ruff], [Pyrefly][pyrefly],
+ShellCheck and [codespell][codespell]. To check spelling locally, run
+`codespell`.
+
 [ha]: https://www.home-assistant.io/
+[codespell]: https://github.com/codespell-project/codespell
+[pyrefly]: https://pyrefly.org/
+[ruff]: https://docs.astral.sh/ruff/
 [tesmart]: https://www.tesmart.com/
 [hex]: https://support.tesmart.com/hc/en-us/article_attachments/10269851662361
 [hsw1601]: https://www.tesmart.com/collections/hdmi-switch/products/hsw1601-e23

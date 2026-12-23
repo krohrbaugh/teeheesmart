@@ -1,0 +1,32 @@
+# The contents of this file is based on https://github.com/home-assistant/core/blob/dev/pyproject.toml
+
+# Keep this at the minimum Python version in pyproject.toml (requires-python)
+target-version = "py314"
+
+[lint]
+select = [
+    "ALL",
+]
+
+ignore = [
+    "CPY001", # See LICENSE file for copyright information
+    "D203", # no-blank-line-before-class (incompatible with formatter)
+    "D212", # multi-line-summary-first-line (incompatible with formatter)
+    "COM812", # incompatible with formatter
+    "ISC001", # incompatible with formatter
+]
+
+[lint.flake8-pytest-style]
+fixture-parentheses = false
+
+[lint.per-file-ignores]
+"tests/**" = [
+    "S101", # Asserts allowed in tests
+    "S311", # Random test values don't need to be cryptographically secure
+]
+
+[lint.pyupgrade]
+keep-runtime-typing = true
+
+[lint.mccabe]
+max-complexity = 25

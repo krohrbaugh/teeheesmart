@@ -1,7 +1,9 @@
 # Development dependencies
 -r requirements.txt
+-r requirements_lint.txt
 build >= 1.6.1
 pkginfo >= 2.0
+pre-commit >= 4.7.0
 pytest >= 9.2.0
 pytest-mock >= 3.17.0
 pytest-watcher >= 0.6.3

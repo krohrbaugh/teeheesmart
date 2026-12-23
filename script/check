@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+#
+# Lint, format and type check code
+#
+# Usage: script/check [--all]
+#
+#   --all  Also lint scripts when script/ has no changes
+#
+set -e
+set -o pipefail
+
+all=false
+for arg in "$@"; do
+  case "$arg" in
+    --all) all=true ;;
+    *)
+      echo "Usage: script/check [--all]" >&2
+      exit 2
+      ;;
+  esac
+done
+
+PROJECT_DIR=$(git rev-parse --show-toplevel)
+cd "$PROJECT_DIR"
+
+# Lint Python
+echo "ruff: linting . . ."
+ruff check . --fix
+
+# Auto-format Python
+echo
+echo "ruff: formatting . . ."
+ruff format .
+
+# Type check Python
+echo
+echo "pyrefly: type checking . . ."
+pyrefly check
+
+# Lint scripts (with --all, or if script/ has changes)
+scripts_dirty=$(git status --porcelain script/)
+if [ "$all" = true ] || [ -n "$scripts_dirty" ]; then
+  echo
+  echo "shellcheck: linting . . ."
+  find script -type f -exec shellcheck -x {} + && echo "Passed!"
+fi
