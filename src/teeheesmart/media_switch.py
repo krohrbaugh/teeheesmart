@@ -77,12 +77,6 @@ class MediaSwitch(Protocol):
 
         """
 
-    def set_auto_input_detection(
-        self,
-        enable_auto_input_detection: bool,  # noqa: FBT001
-    ) -> None:
-        """Enable or disable input auto-detection."""
-
     def update(self) -> None:
         """Refresh device state."""
 
