@@ -1,13 +1,14 @@
 """Tests for the functions that create media switches."""
 
 import socket
+import time
 
 import pytest
 
 from teeheesmart import DEFAULT_TIMEOUT_SEC, get_media_switch
 from teeheesmart.hex import get_tcp_media_switch
 
-from .hex.fakes import FakeSocket
+from .hex.fakes import FakeClock, FakeSocket
 
 
 class TestGetMediaSwitch:
@@ -30,6 +31,7 @@ class TestGetMediaSwitch:
             return fake_socket
 
         monkeypatch.setattr(socket, "create_connection", create_connection)
+        monkeypatch.setattr(time, "monotonic", FakeClock().monotonic)
 
         get_media_switch("127.0.0.1", input_count=16)
 

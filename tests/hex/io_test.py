@@ -2,6 +2,7 @@
 
 import random
 import socket
+import time
 
 import pytest
 
@@ -16,7 +17,7 @@ from teeheesmart.hex.io import (
     TcpEndpoint,
 )
 
-from .fakes import FakeSocket
+from .fakes import FakeClock, FakeSocket
 
 
 class TestCommand:
@@ -223,13 +224,14 @@ class TestTcpDevice:
     def test_creates_connection_using_specified_endpoint_details(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The endpoint's timeout applies to connecting and to later socket calls."""
+        """The endpoint's timeout applies to connecting and to sending."""
         expected_host = "10.0.0.1"
         expected_port = 1337
         expected_timeout = 0.101
         captured_host: str | None = None
         captured_port: int | None = None
         captured_connect_timeout: float | None = None
+        captured_send_timeout: float | None = None
         fake_socket = FakeSocket()
 
         def capture_create_connection(
@@ -241,7 +243,12 @@ class TestTcpDevice:
             captured_connect_timeout = timeout
             return fake_socket
 
+        def capture_sendall(_: bytes) -> None:
+            nonlocal captured_send_timeout
+            captured_send_timeout = fake_socket.timeout
+
         monkeypatch.setattr(socket, "create_connection", capture_create_connection)
+        monkeypatch.setattr(fake_socket, "sendall", capture_sendall)
         endpoint = TcpEndpoint(expected_host, expected_port, expected_timeout)
         sut = TcpDevice(endpoint)
 
@@ -250,7 +257,7 @@ class TestTcpDevice:
         assert captured_host == expected_host
         assert captured_port == expected_port
         assert captured_connect_timeout == expected_timeout
-        assert fake_socket.timeout == expected_timeout
+        assert captured_send_timeout == expected_timeout
 
     def test_process_sends_instruction(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The encoded instruction is sent to the device."""
@@ -280,6 +287,53 @@ class TestTcpDevice:
         result = sut.process(Instruction(Command.QUERY_ACTIVE_INPUT))
 
         assert result == Instruction(Command.CURRENT_ACTIVE_INPUT, 5)
+
+    @pytest.mark.parametrize(
+        ("delays_sec", "expected_timeouts", "expected"),
+        [
+            ([0.25, 0.125], [0.5, 0.25], Instruction(Command.CURRENT_ACTIVE_INPUT, 5)),
+            ([0.25, 0.125, 0.25], [0.5, 0.25, 0.125], None),
+            ([0.25, 0.25, 0.125], [0.5, 0.25], None),
+        ],
+        ids=["in time", "too late", "deadline between pieces"],
+    )
+    def test_process_applies_timeout_to_whole_response(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        delays_sec: list[float],
+        expected_timeouts: list[float],
+        expected: Instruction | None,
+    ) -> None:
+        """Pieces share one timeout, even if each arrives quickly enough by itself."""
+        clock = FakeClock()
+        monkeypatch.setattr(time, "monotonic", clock.monotonic)
+        fake_socket = self.stub_socket(monkeypatch, FakeSocket())
+        response = b"\xaa\xbb\x03\x11\x05\x1b"
+        piece_size = len(response) // len(delays_sec)
+        pieces = [
+            (delay_sec, response[i * piece_size : (i + 1) * piece_size])
+            for i, delay_sec in enumerate(delays_sec)
+        ]
+        timeouts: list[float] = []
+
+        def recv(_: int) -> bytes:
+            assert fake_socket.timeout is not None
+            timeouts.append(fake_socket.timeout)
+            delay_sec, piece = pieces.pop(0)
+            if delay_sec > fake_socket.timeout:
+                clock.advance(fake_socket.timeout)
+                raise TimeoutError
+            clock.advance(delay_sec)
+            return piece
+
+        monkeypatch.setattr(fake_socket, "recv", recv)
+        sut = TcpDevice(TcpEndpoint("localhost", timeout_sec=0.5))
+
+        result = sut.process(Instruction(Command.QUERY_ACTIVE_INPUT))
+
+        assert result == expected
+        assert timeouts == expected_timeouts
+        assert fake_socket.was_closed
 
     @pytest.mark.parametrize(
         "received",

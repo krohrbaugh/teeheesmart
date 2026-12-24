@@ -8,6 +8,22 @@ from teeheesmart.hex.io import Instruction, TcpDevice, TcpEndpoint
 #
 # Fakes
 #
+class FakeClock:
+    """Clock that only moves when told to, so that tests don't have to wait."""
+
+    def __init__(self) -> None:
+        """Create a clock that starts at 0."""
+        self.now_sec = 0.0
+
+    def monotonic(self) -> float:
+        """Return the current time, in seconds."""
+        return self.now_sec
+
+    def advance(self, seconds: float) -> None:
+        """Move the time forward."""
+        self.now_sec += seconds
+
+
 class FakeSocket:
     """Socket that records what is sent and plays back a scripted response."""
 
