@@ -64,6 +64,7 @@ class TestGetMediaSwitch:
             "tcp:///switch",
             "tcp:/switch",
             "tcp:/",
+            "tcp:5000",
             "tcp://127.0.0.1/ignored",
             "127.0.0.1?input=1",
             "user:password@127.0.0.1",

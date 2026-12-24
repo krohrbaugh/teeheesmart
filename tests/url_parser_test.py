@@ -202,6 +202,14 @@ class TestParseUrl:
         assert result.host == "10.0.0.1"
         assert result.port == port
 
+    @pytest.mark.parametrize("url", ["tcp", "tcp://tcp:5000", "tcp.local:5000"])
+    def test_accepts_host_that_looks_like_the_scheme(self, url: str) -> None:
+        """Only `tcp:` without the slashes is a mistyped scheme."""
+        result = parse_url(url)
+
+        assert result.host in ("tcp", "tcp.local")
+        assert result.port == _DEFAULT_PORT_TCP
+
     @pytest.mark.parametrize(
         ("url", "message"),
         [
@@ -211,21 +219,26 @@ class TestParseUrl:
             ("//10.0.0.1", "must have a host"),
             (":5000", "must have a host"),
             ("#hex", "must have a host"),
-            ("tcp:", "must have a port"),
-            ("tcp:/", "must have a port"),
+            ("tcp:", "must have '//'"),
+            ("tcp:/", "must have '//'"),
             ("10.0.0.1:", "must have a port"),
             ("10.0.0.1:0", "must have a port"),
             ("10.0.0.1:65536", "is malformed"),
-            ("tcp:switch", "is malformed"),
+            ("tcp:switch", "must have '//'"),
+            ("tcp:5000", "must have '//'"),
+            ("TCP:5000", "must have '//'"),
             ("fe80::1", "is malformed"),
             ("[fe80::1", "is malformed"),
-            ("tcp:/switch", "can't have a path"),
+            ("tcp:/switch", "must have '//'"),
             ("tcp://10.0.0.1/ignored", "can't have a path"),
             ("tcp://10.0.0.1/;ignored", "can't have a path"),
             ("tcp://10.0.0.1//", "can't have a path"),
             ("tcp://tcp://10.0.0.1", "can't have a path"),
             ("10.0.0.1?input=1", "can't have a query"),
             ("tcp://10.0.0.1/?input=1", "can't have a query"),
+            ("10.0.0.1?", "can't have a query"),
+            ("10.0.0.1?#hex", "can't have a query"),
+            ("10.0.0.1#", "must have a protocol"),
             (" ", "can't contain spaces"),
             ("10.0.0.1 ", "can't contain spaces"),
             ("switch\n.local", "can't contain spaces"),

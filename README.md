@@ -140,8 +140,9 @@ IPv6 addresses need brackets, such as `[fe80::1]:5000`.
 
 A malformed URL raises a `ValueError` before connecting, so that a mistake can't
 change the input on a different device. That includes a URL with no host, an empty
-port, or parts that device URLs don't use: a path, a query, or a username and
-password. Only a single slash at the end, as in `tcp://10.0.0.1/`, is ignored.
+port or protocol, `tcp:` without the `//`, or parts that device URLs don't use: a
+path, a query, or a username and password. Only a single slash at the end, as in
+`tcp://10.0.0.1/`, is ignored.
 
 ## Limitations
 

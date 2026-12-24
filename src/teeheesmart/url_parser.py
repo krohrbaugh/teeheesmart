@@ -72,6 +72,11 @@ def parse_url(url: str) -> Endpoint:
     if " " in url or not url.isprintable():
         raise _invalid_url(url, "can't contain spaces or control characters")
 
+    # Without the `//`, `tcp` would be taken for the host, as in `tcp:5000`
+    prefix = f"{SCHEME_TCP}:"
+    if url.lower().startswith(prefix) and not url.lower().startswith(f"{prefix}//"):
+        raise _invalid_url(url, f"must have '//' after '{prefix}'")
+
     normalized_url = url
     if "://" not in url:
         normalized_url = f"{_DEFAULT_SCHEME}://{url}"
@@ -86,12 +91,13 @@ def parse_url(url: str) -> Endpoint:
         raise _invalid_url(url, "must have a host")
     if parsed_url.path not in ("", "/"):
         raise _invalid_url(url, "can't have a path")
-    # An empty port isn't the same as leaving it out: `tcp:/` is a mistyped scheme,
-    # not a host named `tcp`
     if port == 0 or parsed_url.netloc.endswith(":"):
         raise _invalid_url(url, "must have a port from 1 to 65535 after the ':'")
-    if parsed_url.query:
+    # `urlsplit` doesn't tell an empty query or protocol from one that's left out
+    if "?" in url:
         raise _invalid_url(url, "can't have a query")
+    if url.endswith("#"):
+        raise _invalid_url(url, "must have a protocol after the '#'")
 
     return Endpoint(
         host,
