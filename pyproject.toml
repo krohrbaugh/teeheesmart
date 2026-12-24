@@ -1,6 +1,6 @@
 [project]
 name = "teeheesmart"
-version = "0.9.5"
+version = "1.0.0b1"
 authors = [
   { name = "Kevin Rohrbaugh", email="code@rhrbgh.com" },
 ]
