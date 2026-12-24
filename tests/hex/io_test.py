@@ -1,5 +1,6 @@
 """Tests for Hex protocol instructions and TCP communication."""
 
+import math
 import random
 import socket
 import time
@@ -216,6 +217,21 @@ class TestTcpEndpoint:
         sut = TcpEndpoint(self._host, gen_port())
 
         assert sut.timeout_sec == DEFAULT_TIMEOUT_SEC
+
+    @pytest.mark.parametrize("timeout_sec", [0.001, 1, 3600.0])
+    def test_accepts_finite_timeout_above_zero(self, timeout_sec: float) -> None:
+        """Short, whole and long timeouts are used as given."""
+        sut = TcpEndpoint(self._host, timeout_sec=timeout_sec)
+
+        assert sut.timeout_sec == timeout_sec
+
+    @pytest.mark.parametrize("timeout_sec", [0, -0.1, math.nan, math.inf, -math.inf])
+    def test_rejects_invalid_timeout(self, timeout_sec: float) -> None:
+        """A timeout that isn't finite and above 0 is reported with its value."""
+        with pytest.raises(
+            ValueError, match=rf"finite number of seconds above 0.*: {timeout_sec}$"
+        ):
+            TcpEndpoint(self._host, timeout_sec=timeout_sec)
 
 
 class TestTcpDevice:

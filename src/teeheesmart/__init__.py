@@ -63,8 +63,8 @@ def get_media_switch(
       url (str): The URL at which the device state can be accessed.
       timeout_sec (float | None): Timeout, in seconds, for connecting to the device
         and for each reply. Settings, such as the buzzer, wait for 20% of it after
-        sending, since the device never replies to them. Default: None, which
-        uses `DEFAULT_TIMEOUT_SEC`.
+        sending, since the device never replies to them. Must be finite and above 0.
+        Default: None, which uses `DEFAULT_TIMEOUT_SEC`.
       input_count (int | None): Number of inputs on the device, if known, from 1
         to `MAX_INPUT_COUNT`. Default: None, which detects it by selecting inputs
         from the highest down, switching the connected displays while it runs. Pass
@@ -76,7 +76,8 @@ def get_media_switch(
 
     Raises:
       OSError: Communicating with the device failed, or it didn't answer.
-      ValueError: The URL isn't supported, or `input_count` is out of range.
+      ValueError: The URL isn't supported, `timeout_sec` isn't a finite number above
+        0, or `input_count` is out of range.
 
     """
     endpoint = parse_url(url)

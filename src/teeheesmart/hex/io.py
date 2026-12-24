@@ -1,6 +1,7 @@
 """Hex protocol instructions, and the TCP connection that carries them."""
 
 import contextlib
+import math
 import socket
 import time
 from enum import IntEnum, unique
@@ -182,7 +183,18 @@ class TcpEndpoint:
           timeout_sec (float | None): Timeout, in seconds, for connecting and for
             each response. Default: None, which uses `DEFAULT_TIMEOUT_SEC`.
 
+        Raises:
+          ValueError: The timeout isn't a finite number above 0.
+
         """
+        if timeout_sec is not None and not (
+            math.isfinite(timeout_sec) and timeout_sec > 0
+        ):
+            msg = (
+                "Timeout must be a finite number of seconds above 0. "
+                f"Received: {timeout_sec}"
+            )
+            raise ValueError(msg)
         self._host = host
         if port is None:
             self._port = TcpEndpoint.DEFAULT_PORT

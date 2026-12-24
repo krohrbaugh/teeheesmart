@@ -1,5 +1,6 @@
 """Tests for the functions that create media switches."""
 
+import math
 import socket
 import time
 
@@ -37,6 +38,24 @@ class TestGetMediaSwitch:
 
         assert connect_timeouts == [DEFAULT_TIMEOUT_SEC]
         assert fake_socket.timeout == DEFAULT_TIMEOUT_SEC
+
+    @pytest.mark.parametrize("timeout_sec", [0, -0.1, math.nan, math.inf, -math.inf])
+    def test_rejects_invalid_timeout_before_connecting(
+        self, monkeypatch: pytest.MonkeyPatch, timeout_sec: float
+    ) -> None:
+        """An invalid timeout is an error in the call, not a connection failure."""
+        connections: list[object] = []
+
+        def create_connection(address: object, **_: object) -> FakeSocket:
+            connections.append(address)
+            return FakeSocket(FakeSocket.FAKE_INSTRUCTION_BYTES)
+
+        monkeypatch.setattr(socket, "create_connection", create_connection)
+
+        with pytest.raises(ValueError, match="Timeout must be"):
+            get_media_switch("127.0.0.1", timeout_sec=timeout_sec, input_count=16)
+
+        assert connections == []
 
 
 class TestGetTcpMediaSwitch:

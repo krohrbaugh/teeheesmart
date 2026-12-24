@@ -60,6 +60,9 @@ network is slower than that, pass a longer `timeout_sec`:
 media_switch = get_media_switch(device_url, timeout_sec=1.0)
 ```
 
+The timeout must be a finite number above 0. Zero, negative numbers, infinity and NaN
+raise a `ValueError` before connecting.
+
 A longer timeout also makes input detection slower, since it takes the whole timeout
 for each missing input that it tries. For an 8-input switch, that's about 2 seconds by
 default, and 9 seconds with a timeout of 1 second.
