@@ -53,7 +53,8 @@ pass in the next time.
 ### Timeout
 
 The library waits up to 0.25 seconds to connect to the switch, and for each reply.
-If the switch or network is slower than that, pass a longer `timeout_sec`:
+This default is available as `teeheesmart.DEFAULT_TIMEOUT_SEC`. If the switch or
+network is slower than that, pass a longer `timeout_sec`:
 
 ```py
 media_switch = get_media_switch(device_url, timeout_sec=1.0)
