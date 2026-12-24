@@ -2,10 +2,23 @@
 
 from ._constants import PROTOCOL_HEX, SCHEME_TCP
 from .hex import get_tcp_media_switch
-from .media_switch import MAX_INPUT_COUNT, Buzzer, LedTimeout, MediaSwitch
+from .media_switch import (
+    DEFAULT_TIMEOUT_SEC,
+    MAX_INPUT_COUNT,
+    Buzzer,
+    LedTimeout,
+    MediaSwitch,
+)
 from .url_parser import parse_url
 
-__all__ = ["MAX_INPUT_COUNT", "Buzzer", "LedTimeout", "MediaSwitch", "get_media_switch"]
+__all__ = [
+    "DEFAULT_TIMEOUT_SEC",
+    "MAX_INPUT_COUNT",
+    "Buzzer",
+    "LedTimeout",
+    "MediaSwitch",
+    "get_media_switch",
+]
 
 
 def get_media_switch(
@@ -51,7 +64,7 @@ def get_media_switch(
       timeout_sec (float | None): Timeout, in seconds, for connecting to the device
         and for each reply. Settings, such as the buzzer, wait for 20% of it after
         sending, since the device never replies to them. Default: None, which
-        allows the underlying protocol driver to determine.
+        uses `DEFAULT_TIMEOUT_SEC`.
       input_count (int | None): Number of inputs on the device, if known, from 1
         to `MAX_INPUT_COUNT`. Default: None, which detects it by selecting inputs
         from the highest down, switching the connected displays while it runs. Pass

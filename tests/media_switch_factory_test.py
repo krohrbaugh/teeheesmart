@@ -1,9 +1,13 @@
 """Tests for the functions that create media switches."""
 
+import socket
+
 import pytest
 
-from teeheesmart import get_media_switch
+from teeheesmart import DEFAULT_TIMEOUT_SEC, get_media_switch
 from teeheesmart.hex import get_tcp_media_switch
+
+from .hex.fakes import FakeSocket
 
 
 class TestGetMediaSwitch:
@@ -13,6 +17,24 @@ class TestGetMediaSwitch:
         """A number after the URL is rejected, since it's unclear what it sets."""
         with pytest.raises(TypeError, match="positional argument"):
             get_media_switch("127.0.0.1", 16)  # pyrefly: ignore[bad-argument-count]
+
+    def test_uses_default_timeout_when_elided(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Without a timeout, the default applies to connecting and to replies."""
+        fake_socket = FakeSocket(FakeSocket.FAKE_INSTRUCTION_BYTES)
+        connect_timeouts: list[float | None] = []
+
+        def create_connection(_: object, timeout: float | None) -> FakeSocket:
+            connect_timeouts.append(timeout)
+            return fake_socket
+
+        monkeypatch.setattr(socket, "create_connection", create_connection)
+
+        get_media_switch("127.0.0.1", input_count=16)
+
+        assert connect_timeouts == [DEFAULT_TIMEOUT_SEC]
+        assert fake_socket.timeout == DEFAULT_TIMEOUT_SEC
 
 
 class TestGetTcpMediaSwitch:

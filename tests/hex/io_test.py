@@ -5,6 +5,7 @@ import socket
 
 import pytest
 
+from teeheesmart import DEFAULT_TIMEOUT_SEC
 from teeheesmart.hex.io import (
     _VALID_RANGE,
     Codec,
@@ -207,13 +208,13 @@ class TestTcpEndpoint:
         """A timeout of None means the default, as it does for the port."""
         sut = TcpEndpoint(self._host, gen_port(), None)
 
-        assert sut.timeout_sec == TcpEndpoint.DEFAULT_TIMEOUT_SEC
+        assert sut.timeout_sec == DEFAULT_TIMEOUT_SEC
 
     def test_timeout_returns_default_when_elided(self) -> None:
         """Leaving out the timeout means the default timeout."""
         sut = TcpEndpoint(self._host, gen_port())
 
-        assert sut.timeout_sec == TcpEndpoint.DEFAULT_TIMEOUT_SEC
+        assert sut.timeout_sec == DEFAULT_TIMEOUT_SEC
 
 
 class TestTcpDevice:

@@ -6,6 +6,7 @@ from enum import IntEnum, unique
 from typing import TYPE_CHECKING, override
 
 from teeheesmart._constants import LOGGER
+from teeheesmart.media_switch import DEFAULT_TIMEOUT_SEC
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -164,7 +165,6 @@ class TcpEndpoint:
     """Hex Protocol TCP endpoint location details."""
 
     DEFAULT_PORT: int = 5000
-    DEFAULT_TIMEOUT_SEC: float = 0.250
 
     def __init__(
         self,
@@ -188,7 +188,7 @@ class TcpEndpoint:
         else:
             self._port = port
         if timeout_sec is None:
-            self._timeout_sec = TcpEndpoint.DEFAULT_TIMEOUT_SEC
+            self._timeout_sec = DEFAULT_TIMEOUT_SEC
         else:
             self._timeout_sec = timeout_sec
 
