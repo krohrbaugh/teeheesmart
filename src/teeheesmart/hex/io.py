@@ -2,6 +2,7 @@
 
 import contextlib
 import socket
+import time
 from enum import IntEnum, unique
 from typing import TYPE_CHECKING, override
 
@@ -301,9 +302,15 @@ class TcpDevice:
 
     def _receive(self, conn: socket.socket) -> bytes | None:
         """Return a full response, or None if it doesn't arrive in time."""
+        # Responses can arrive in pieces, which share one timeout
+        deadline = time.monotonic() + self._endpoint.timeout_sec
         data = b""
-        # Responses can arrive in pieces
         while len(data) < Instruction.SIZE_BYTES:
+            remaining_sec = deadline - time.monotonic()
+            # A socket timeout of 0 would mean not waiting, rather than timing out
+            if remaining_sec <= 0:
+                return None
+            conn.settimeout(remaining_sec)
             try:
                 data += self._receive_chunk(conn, Instruction.SIZE_BYTES - len(data))
             except TimeoutError:
