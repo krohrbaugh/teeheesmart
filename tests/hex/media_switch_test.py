@@ -375,7 +375,7 @@ class TestSettings:
 
         change_setting(sut)
 
-        assert fake_device.processed_instructions == [instruction]
+        assert fake_device.sent_instructions == [instruction]
 
     def test_raises_when_connection_is_lost(
         self, change_setting: Callable[[MediaSwitch], None], instruction: Instruction
@@ -387,7 +387,7 @@ class TestSettings:
         with pytest.raises(ConnectionLostError):
             change_setting(sut)
 
-        assert fake_device.processed_instructions == [instruction]
+        assert fake_device.sent_instructions == [instruction]
 
 
 class TestSetBuzzer:
@@ -401,7 +401,7 @@ class TestSetBuzzer:
         with pytest.raises(ValueError, match="is not a valid Buzzer"):
             sut.set_buzzer(cast("Buzzer", buzzer))
 
-        assert fake_device.processed_instructions == []
+        assert fake_device.sent_instructions == []
 
 
 class TestSetLedTimeout:
@@ -421,7 +421,7 @@ class TestSetLedTimeout:
 
         sut.set_led_timeout(led_timeout)
 
-        assert fake_device.processed_instructions == [
+        assert fake_device.sent_instructions == [
             Instruction(Command.LED_TIMEOUT_SECONDS, seconds)
         ]
 
@@ -433,4 +433,4 @@ class TestSetLedTimeout:
         with pytest.raises(ValueError, match="is not a valid LedTimeout"):
             sut.set_led_timeout(cast("LedTimeout", led_timeout))
 
-        assert fake_device.processed_instructions == []
+        assert fake_device.sent_instructions == []

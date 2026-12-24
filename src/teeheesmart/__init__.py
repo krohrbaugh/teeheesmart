@@ -48,9 +48,10 @@ def get_media_switch(
 
     Args:
       url (str): The URL at which the device state can be accessed.
-      timeout_sec (float | None): Timeout, in seconds, to use when communicating
-        with the device. Default: None, which allows the underlying protocol driver
-        to determine.
+      timeout_sec (float | None): Timeout, in seconds, for connecting to the device
+        and for each reply. Settings, such as the buzzer, wait for 20% of it after
+        sending, since the device never replies to them. Default: None, which
+        allows the underlying protocol driver to determine.
       input_count (int | None): Number of inputs on the device, if known, from 1
         to `MAX_INPUT_COUNT`. Default: None, which detects it by selecting inputs
         from the highest down, switching the connected displays while it runs. Pass

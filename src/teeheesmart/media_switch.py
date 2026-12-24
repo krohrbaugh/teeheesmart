@@ -37,7 +37,8 @@ class MediaSwitch(Protocol):
 
     Every method raises an `OSError`, such as `TimeoutError`, when communicating
     with the switch fails. A switch never confirms settings, such as the
-    buzzer, so for those no error only means that the connection didn't fail.
+    buzzer, so for those no error only means that no failure was noticed shortly
+    after sending.
     """
 
     def select_source(self, source: int) -> None:

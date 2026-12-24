@@ -203,11 +203,11 @@ class TestTcpEndpoint:
 
         assert sut.timeout_sec == expected
 
-    def test_timeout_returns_none_when_none_provided(self) -> None:
-        """A timeout of None is kept, rather than replaced by the default."""
+    def test_timeout_returns_default_when_none_provided(self) -> None:
+        """A timeout of None means the default, as it does for the port."""
         sut = TcpEndpoint(self._host, gen_port(), None)
 
-        assert sut.timeout_sec is None
+        assert sut.timeout_sec == TcpEndpoint.DEFAULT_TIMEOUT_SEC
 
     def test_timeout_returns_default_when_elided(self) -> None:
         """Leaving out the timeout means the default timeout."""
@@ -328,6 +328,78 @@ class TestTcpDevice:
 
         with pytest.raises(ConnectionLostError, match="Lost connection to localhost"):
             sut.process(Instruction(Command.MUTE_BUZZER, 0))
+
+        assert fake_socket.was_closed
+
+    @pytest.mark.parametrize(
+        ("timeout_sec", "wait_sec"), [(0.2, 0.04), (0.25, 0.05), (0.5, 0.1)]
+    )
+    def test_send_waits_for_part_of_the_timeout(
+        self, monkeypatch: pytest.MonkeyPatch, timeout_sec: float, wait_sec: float
+    ) -> None:
+        """The full timeout only applies until the instruction is sent."""
+        fake_socket = FakeSocket()
+        timeouts: dict[str, float | None] = {}
+
+        def create_connection(_: object, timeout: float | None) -> FakeSocket:
+            timeouts["connect"] = timeout
+            return fake_socket
+
+        def sendall(data: bytes) -> None:
+            timeouts["send"] = fake_socket.timeout
+            fake_socket.request_bytes.append(data)
+
+        def recv(_: int) -> bytes:
+            timeouts["wait"] = fake_socket.timeout
+            raise TimeoutError
+
+        monkeypatch.setattr(socket, "create_connection", create_connection)
+        monkeypatch.setattr(fake_socket, "sendall", sendall)
+        monkeypatch.setattr(fake_socket, "recv", recv)
+        sut = TcpDevice(TcpEndpoint("localhost", timeout_sec=timeout_sec))
+
+        sut.send(Instruction(Command.MUTE_BUZZER, 0))
+
+        assert timeouts == {
+            "connect": timeout_sec,
+            "send": timeout_sec,
+            "wait": pytest.approx(wait_sec),
+        }
+        assert fake_socket.request_bytes == [b"\xaa\xbb\x03\x02\x00\xee"]
+        assert fake_socket.was_closed
+
+    def test_send_ignores_unexpected_response(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A response isn't expected, but shows that the instruction arrived."""
+        fake_socket = self.stub_socket(
+            monkeypatch, FakeSocket(FakeSocket.FAKE_INSTRUCTION_BYTES)
+        )
+        sut = self.create_device()
+
+        sut.send(Instruction(Command.MUTE_BUZZER, 0))
+
+        assert fake_socket.was_closed
+
+    @pytest.mark.parametrize(
+        "fake_socket",
+        [
+            FakeSocket(send_error=BrokenPipeError()),
+            FakeSocket(send_error=TimeoutError()),
+            FakeSocket(ConnectionResetError()),
+            FakeSocket(b""),
+        ],
+        ids=["sending fails", "sending times out", "reset", "closed"],
+    )
+    def test_send_raises_when_connection_is_lost(
+        self, monkeypatch: pytest.MonkeyPatch, fake_socket: FakeSocket
+    ) -> None:
+        """Losing the connection while sending or waiting is an error."""
+        self.stub_socket(monkeypatch, fake_socket)
+        sut = self.create_device()
+
+        with pytest.raises(ConnectionLostError, match="Lost connection to localhost"):
+            sut.send(Instruction(Command.MUTE_BUZZER, 0))
 
         assert fake_socket.was_closed
 

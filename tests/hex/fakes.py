@@ -68,18 +68,27 @@ class FakeDevice(TcpDevice):
         Create a device that plays back what it is given.
 
         Args:
-          *responses (Instruction | OSError | None): What each `process` returns
-            or raises, in order. None means that the device doesn't answer, and
-            is also used once these run out.
+          *responses (Instruction | OSError | None): What each `process` or
+            `send` returns or raises, in order. None means that the device
+            doesn't answer, and is also used once these run out.
 
         """
         super().__init__(TcpEndpoint("fake.invalid"))
         self.processed_instructions: list[Instruction] = []
+        self.sent_instructions: list[Instruction] = []
         self.responses = list(responses)
 
     @override
     def process(self, instruction: Instruction) -> Instruction | None:
         self.processed_instructions.append(instruction)
+        return self._next_response()
+
+    @override
+    def send(self, instruction: Instruction) -> None:
+        self.sent_instructions.append(instruction)
+        self._next_response()
+
+    def _next_response(self) -> Instruction | None:
         response = self.responses.pop(0) if self.responses else None
         if isinstance(response, OSError):
             raise response
@@ -88,4 +97,5 @@ class FakeDevice(TcpDevice):
     def script(self, *responses: Instruction | OSError | None) -> None:
         """Replace the responses, and forget the instructions so far."""
         self.processed_instructions = []
+        self.sent_instructions = []
         self.responses = list(responses)
