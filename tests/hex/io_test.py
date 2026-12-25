@@ -334,6 +334,34 @@ class TestTcpDevice:
         assert result == Instruction(Command.CURRENT_ACTIVE_INPUT, 5)
 
     @pytest.mark.parametrize(
+        "received",
+        [
+            [b"\x00\x16\xaa\xbb\x03\x11", b"\x05\x1b"],
+            [b"\x00\x16", b"\xaa\xbb\x03\x11", b"\x05\x1b"],
+            [b"\x16\xaa", b"\xbb\x03\x11\x05\x1b"],
+            [b"\xaa\xaa\xbb\x03\x11\x05", b"\x1b"],
+            [b"\xaa\xbb\x04\x11\x00\x16", b"\xaa\xbb\x03\x11\x05\x1b"],
+        ],
+        ids=[
+            "in one piece",
+            "separate",
+            "header in pieces",
+            "looks like a header",
+            "wrong header",
+        ],
+    )
+    def test_process_skips_end_of_earlier_response(
+        self, monkeypatch: pytest.MonkeyPatch, received: list[bytes]
+    ) -> None:
+        """A real HSW-1601 can send it to the next connection."""
+        self.stub_socket(monkeypatch, FakeSocket(*received))
+        sut = self.create_device()
+
+        result = sut.process(Instruction(Command.QUERY_ACTIVE_INPUT))
+
+        assert result == Instruction(Command.CURRENT_ACTIVE_INPUT, 5)
+
+    @pytest.mark.parametrize(
         ("delays_sec", "expected_timeouts", "expected"),
         [
             ([0.25, 0.125], [0.5, 0.25], Instruction(Command.CURRENT_ACTIVE_INPUT, 5)),
@@ -386,8 +414,9 @@ class TestTcpDevice:
             [],
             [b"\xaa\xbb\x03\x11"],
             [b"\xaa\xbb\x04\x11\x05\x1b"],
+            [b"\x05\x1b"],
         ],
-        ids=["silence", "partial", "wrong header"],
+        ids=["silence", "partial", "wrong header", "only leftovers"],
     )
     def test_process_returns_none_without_valid_response(
         self, monkeypatch: pytest.MonkeyPatch, received: list[bytes]
