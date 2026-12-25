@@ -9,7 +9,6 @@ import pytest
 
 from teeheesmart import DEFAULT_TIMEOUT_SEC
 from teeheesmart.hex.io import (
-    _VALID_RANGE,
     Codec,
     Command,
     ConnectionLostError,
@@ -76,27 +75,43 @@ class TestInstruction:
 
         assert result.id == invalid_cmd_id
 
-    def test_data_value_returns_value_when_valid(self) -> None:
-        """A data value in the valid range is kept as is."""
-        valid_cmd = gen_valid_cmd()
-        data_value = gen_valid_io_value()
+    @pytest.mark.parametrize("cmd_id", [0, 254, 255])
+    def test_accepts_command_id_that_fits_in_a_byte(self, cmd_id: int) -> None:
+        """Command IDs at the limits are kept, although they aren't supported."""
+        result = Instruction(cmd_id)
 
-        result = Instruction(valid_cmd, data_value)
+        assert result.id == cmd_id
+        assert not result.is_supported
+
+    @pytest.mark.parametrize("cmd_id", [-1, 256])
+    def test_rejects_command_id_that_does_not_fit_in_a_byte(self, cmd_id: int) -> None:
+        """An invalid command ID is reported on creation, not when encoding."""
+        with pytest.raises(
+            ValueError, match=rf"Command ID must be between 0 and 255.*: {cmd_id}$"
+        ):
+            Instruction(cmd_id)
+
+    @pytest.mark.parametrize("data_value", [0, 254, 255])
+    def test_accepts_data_value_that_fits_in_a_byte(self, data_value: int) -> None:
+        """Data values at the limits are kept as is."""
+        result = Instruction(Command.SWITCH_VIDEO, data_value)
 
         assert result.data_value == data_value
 
-    def test_data_value_raises_exception_when_invalid(self) -> None:
-        """A data value above the valid range is rejected."""
-        valid_cmd = gen_valid_cmd()
-        data_value = gen_invalid_io_value()
-
-        with pytest.raises(ValueError, match="Valid values are between"):
-            Instruction(valid_cmd, data_value)
+    @pytest.mark.parametrize("data_value", [-1, 256])
+    def test_rejects_data_value_that_does_not_fit_in_a_byte(
+        self, data_value: int
+    ) -> None:
+        """An invalid data value is reported on creation, not when encoding."""
+        with pytest.raises(
+            ValueError, match=rf"Data value must be between 0 and 255.*: {data_value}$"
+        ):
+            Instruction(Command.SWITCH_VIDEO, data_value)
 
     def test_frame_returns_list_of_data(self) -> None:
         """The frame wraps the command ID and data value in the header and footer."""
         valid_cmd = gen_valid_cmd()
-        data_value = gen_valid_io_value()
+        data_value = 5
         expected = [0xAA, 0xBB, 0x03, valid_cmd, data_value, 0xEE]
         instruction = Instruction(valid_cmd, data_value)
 
@@ -126,9 +141,21 @@ class TestCodec:
 
         assert result == expected
 
-    def test_decode_encode_returns_starting_value(self) -> None:
+    @pytest.mark.parametrize(
+        "data",
+        [
+            b"\xaa\xbb\x03\x01\x01\xee",
+            b"\xaa\xbb\x03\x00\x01\xee",
+            b"\xaa\xbb\x03\xfe\x01\xee",
+            b"\xaa\xbb\x03\xff\x01\xee",
+            b"\xaa\xbb\x03\x01\x00\xee",
+            b"\xaa\xbb\x03\x01\xfe\xee",
+            b"\xaa\xbb\x03\x01\xff\xee",
+        ],
+        ids=lambda data: data[3:5].hex(" "),
+    )
+    def test_decode_encode_returns_starting_value(self, data: bytes) -> None:
         """Decoding and then encoding gives back the same bytes."""
-        data = b"\xaa\xbb\x03\x01\x01\xee"
         cmd = Codec.decode(data)
 
         result = Codec.encode(cmd)
@@ -159,13 +186,12 @@ class TestCodec:
             b"\xaa\xbc\x03\x11\x00\x16",
             b"\xaa\xbb\x04\x11\x00\x16",
             b"\xaa\xbb\x03\x11\x00",
-            b"\xaa\xbb\x03\x11\xff\x15",
         ],
-        ids=["first byte", "second byte", "third byte", "too short", "value"],
+        ids=["first byte", "second byte", "third byte", "too short"],
     )
     def test_decode_raises_when_invalid(self, data: bytes) -> None:
-        """Bytes with a wrong header, length or value are rejected."""
-        with pytest.raises(ValueError, match=r"Not a Hex instruction|Valid values"):
+        """Bytes with a wrong header or length are rejected."""
+        with pytest.raises(ValueError, match="Not a Hex instruction"):
             Codec.decode(data)
 
 
@@ -357,9 +383,8 @@ class TestTcpDevice:
             [],
             [b"\xaa\xbb\x03\x11"],
             [b"\xaa\xbb\x04\x11\x05\x1b"],
-            [b"\xaa\xbb\x03\x11\xff\x15"],
         ],
-        ids=["silence", "partial", "wrong header", "invalid value"],
+        ids=["silence", "partial", "wrong header"],
     )
     def test_process_returns_none_without_valid_response(
         self, monkeypatch: pytest.MonkeyPatch, received: list[bytes]
@@ -546,17 +571,6 @@ def gen_invalid_cmd_id() -> int:
 def gen_valid_cmd() -> Command:
     """Return a random supported command."""
     return random.choice(list(Command))
-
-
-def gen_valid_io_value() -> int:
-    """Return a random data value in the valid range."""
-    return random.choice(_VALID_RANGE)
-
-
-def gen_invalid_io_value() -> int:
-    """Return a random data value above the valid range."""
-    max_valid = _VALID_RANGE.stop
-    return random.randrange(max_valid, max_valid + 100)
 
 
 def gen_port() -> int:

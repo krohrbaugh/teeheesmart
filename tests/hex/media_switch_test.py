@@ -24,8 +24,9 @@ INVALID_RESPONSES = [
     None,
     Instruction(Command.SWITCH_VIDEO, 3),
     Instruction(Command.CURRENT_ACTIVE_INPUT, 16),
+    Instruction(Command.CURRENT_ACTIVE_INPUT, 0xFF),
 ]
-INVALID_RESPONSE_IDS = ["silence", "wrong command", "invalid input"]
+INVALID_RESPONSE_IDS = ["silence", "wrong command", "input 17", "highest value"]
 
 
 def active_input(source: int) -> Instruction:
