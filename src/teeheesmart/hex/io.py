@@ -32,22 +32,20 @@ class Command(IntEnum):
         return cmd_id in cls
 
 
-# Validation rules: limit I/O values to one byte
-_VALUE_MIN = 0
-_VALUE_MAX = 255  # Only 8 bits available for data transport
-_VALID_RANGE: range = range(_VALUE_MIN, _VALUE_MAX)
+# Command IDs and data values are each sent as one byte. TESmart's documents don't
+# reserve any value, so this allows them all. `MediaSwitch` checks what each command
+# accepts.
+_BYTE_RANGE: range = range(256)
 
 
-def _validated_value(maybe_value: int | None, default_value: int = 0) -> int:
-    if maybe_value is None:
-        return default_value
-    if maybe_value not in _VALID_RANGE:
+def _validated_byte(field: str, value: int) -> int:
+    if value not in _BYTE_RANGE:
         msg = (
-            f"Valid values are between {_VALUE_MIN} and {_VALUE_MAX - 1}, "
-            f"inclusive. Received: {maybe_value}"
+            f"{field} must be between {_BYTE_RANGE[0]} and {_BYTE_RANGE[-1]}, "
+            f"inclusive. Received: {value}"
         )
         raise ValueError(msg)
-    return maybe_value
+    return value
 
 
 class Instruction:
@@ -68,10 +66,22 @@ class Instruction:
 
         Command IDs that the library doesn't support are accepted, so that any
         response from the device can be represented.
+
+        Args:
+          cmd (int): Command ID, from 0 to 255.
+          data_value (int | None): Value to send with the command, from 0 to 255.
+            Default: None, which means 0.
+
+        Raises:
+          ValueError: The command ID or data value doesn't fit in one byte.
+
         """
+        cmd = _validated_byte("Command ID", cmd)
         self._command = Command(cmd) if Command.is_supported(cmd) else None
         self._id = cmd if self._command is None else self._command.value
-        self._data_value = _validated_value(data_value)
+        self._data_value = _validated_byte(
+            "Data value", 0 if data_value is None else data_value
+        )
 
     @property
     def id(self) -> int:
