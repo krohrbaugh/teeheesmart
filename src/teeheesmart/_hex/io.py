@@ -8,7 +8,7 @@ from enum import IntEnum, unique
 from typing import TYPE_CHECKING, override
 
 from teeheesmart._constants import LOGGER
-from teeheesmart.media_switch import DEFAULT_TIMEOUT_SEC
+from teeheesmart._media_switch import DEFAULT_TIMEOUT_SEC
 
 if TYPE_CHECKING:
     from collections.abc import Generator

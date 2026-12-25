@@ -7,7 +7,7 @@ import time
 import pytest
 
 from teeheesmart import DEFAULT_TIMEOUT_SEC
-from teeheesmart.hex.io import (
+from teeheesmart._hex.io import (
     Codec,
     Command,
     ConnectionLostError,

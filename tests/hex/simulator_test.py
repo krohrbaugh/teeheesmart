@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from teeheesmart import get_media_switch
-from teeheesmart.hex._simulator import SimulatedSwitch
+from teeheesmart._hex.simulator import SimulatedSwitch
 
 if TYPE_CHECKING:
     from collections.abc import Generator

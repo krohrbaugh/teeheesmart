@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 from teeheesmart import MAX_INPUT_COUNT, Buzzer, LedTimeout
-from teeheesmart.hex.io import Command, ConnectionLostError, Instruction
-from teeheesmart.hex.media_switch import UPDATE_ATTEMPTS, MediaSwitch
+from teeheesmart._hex.io import Command, ConnectionLostError, Instruction
+from teeheesmart._hex.media_switch import UPDATE_ATTEMPTS, MediaSwitch
 
 from .fakes import FakeDevice
 

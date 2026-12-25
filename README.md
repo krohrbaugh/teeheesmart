@@ -33,7 +33,30 @@ media_switch.set_led_timeout(LedTimeout.SECONDS_10)
 media_switch.set_buzzer(Buzzer.MUTED)  # Buzzer.UNMUTED turns it back on
 ```
 
-See `src/teeheesmart/media_switch.py` for full `MediaSwitch` capabilities.
+`get_media_switch()` returns a `MediaSwitch`, which has:
+
+- `select_source(source)`: changes to an input, numbered from 1.
+- `set_buzzer(buzzer)`: mutes or unmutes the buzzer.
+- `set_led_timeout(led_timeout)`: sets how long the LEDs stay on.
+- `update()`: refreshes the state from the switch.
+- `selected_source`: the number of the selected input, as of the last refresh or
+  change.
+- `input_count`: the number of inputs.
+- `output_count`: the number of outputs, which is always 1.
+
+### Public API
+
+Only the names in `teeheesmart.__all__` are supported. Import them from the top level
+of the package:
+
+- `get_media_switch`: creates a `MediaSwitch` from a device URL.
+- `MediaSwitch`: the type of the media switch, for annotations.
+- `Buzzer` and `LedTimeout`: the values for the settings.
+- `DEFAULT_TIMEOUT_SEC` and `MAX_INPUT_COUNT`: the default timeout, and the most
+  inputs that a switch can have.
+
+Modules and other names that start with an underscore are private, and can change in
+any release.
 
 ### Input detection
 

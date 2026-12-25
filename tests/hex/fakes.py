@@ -2,7 +2,7 @@
 
 from typing import override
 
-from teeheesmart.hex.io import Instruction, TcpDevice, TcpEndpoint
+from teeheesmart._hex.io import Instruction, TcpDevice, TcpEndpoint
 
 
 #
