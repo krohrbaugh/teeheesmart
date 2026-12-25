@@ -36,6 +36,11 @@ class MediaSwitch(Protocol):
 
     Example TESmart devices: HSW1601, HSW801
 
+    Methods block while communicating with the switch, so async code should run them
+    in a thread, such as with `asyncio.to_thread`. Reading properties doesn't block.
+    There is no locking, so callers that share an instance should use a lock to make
+    one call at a time.
+
     Methods raise a `ValueError` for a value that isn't valid, without sending
     anything to the switch.
 
