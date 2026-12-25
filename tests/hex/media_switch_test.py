@@ -1,5 +1,6 @@
 """Tests for the Hex protocol media switch."""
 
+import re
 from typing import TYPE_CHECKING, cast
 
 import pytest
@@ -27,6 +28,9 @@ INVALID_RESPONSES = [
     Instruction(Command.CURRENT_ACTIVE_INPUT, 0xFF),
 ]
 INVALID_RESPONSE_IDS = ["silence", "wrong command", "input 17", "highest value"]
+
+# Values that aren't integers, although some of them compare like one
+NON_INTEGERS = [True, False, 2.0, 2.5, "2"]
 
 
 def active_input(source: int) -> Instruction:
@@ -197,11 +201,18 @@ class TestCreation:
         assert sut.selected_source == ORIGINAL_SOURCE
         assert fake_device.processed_instructions == [QUERY]
 
-    @pytest.mark.parametrize("input_count", [0, 17, -1])
-    def test_invalid_input_count_raises(self, input_count: int) -> None:
-        """An input count outside the supported range is rejected."""
-        with pytest.raises(ValueError, match="input_count must be between"):
-            MediaSwitch(FakeDevice(), input_count=input_count)
+    @pytest.mark.parametrize("input_count", [0, 17, -1, *NON_INTEGERS])
+    def test_invalid_input_count_raises(self, input_count: object) -> None:
+        """Rejects a count that isn't an integer in range, and sends nothing."""
+        fake_device = FakeDevice()
+
+        with pytest.raises(
+            ValueError,
+            match=rf"integer between 1 and 16, .* {re.escape(repr(input_count))}$",
+        ):
+            MediaSwitch(fake_device, input_count=cast("int", input_count))
+
+        assert fake_device.processed_instructions == []
 
     def test_input_count_can_equal_active_input(self) -> None:
         """The last input can be the active one."""
@@ -340,15 +351,16 @@ class TestSelectSource:
         assert sut.selected_source == source
         assert fake_device.processed_instructions == [switch_to(source)]
 
-    @pytest.mark.parametrize("source", [-5, 0, INPUT_COUNT + 1])
-    def test_rejects_missing_input(self, source: int) -> None:
+    @pytest.mark.parametrize("source", [-5, 0, INPUT_COUNT + 1, *NON_INTEGERS, None])
+    def test_rejects_invalid_source(self, source: object) -> None:
         """The error gives the valid range, and nothing is sent."""
         (sut, fake_device) = create_media_switch()
 
         with pytest.raises(
-            ValueError, match=rf"between 1 and 8, inclusive\. Received: {source}$"
+            ValueError,
+            match=rf"integer between 1 and 8, .* {re.escape(repr(source))}$",
         ):
-            sut.select_source(source)
+            sut.select_source(cast("int", source))
 
         assert sut.selected_source == ORIGINAL_SOURCE
         assert fake_device.processed_instructions == []

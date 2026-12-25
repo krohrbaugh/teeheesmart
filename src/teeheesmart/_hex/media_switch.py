@@ -14,6 +14,18 @@ UPDATE_ATTEMPTS = 3
 BUZZER_VALUES = {Buzzer.MUTED: 0, Buzzer.UNMUTED: 1}
 
 
+def _is_integer_in_range(value: object, highest: int) -> bool:
+    """
+    Return whether the value is an integer from 1 to `highest`.
+
+    Callers without type checking can pass anything. Booleans are integers in
+    Python, so type checkers accept them, but `True` doesn't mean input 1.
+    """
+    return (
+        isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= highest
+    )
+
+
 class MediaSwitch(MediaSwitchProtocol):
     """Media switch controlled with the Hex protocol."""
 
@@ -32,14 +44,16 @@ class MediaSwitch(MediaSwitchProtocol):
 
         Raises:
           OSError: Communicating with the device failed, or it didn't answer.
-          ValueError: `input_count` is out of range, or lower than the input that
-            the device reports as active.
+          ValueError: `input_count` isn't an integer in range, or is lower than
+            the input that the device reports as active.
 
         """
-        if input_count is not None and not 1 <= input_count <= MAX_INPUT_COUNT:
+        if input_count is not None and not _is_integer_in_range(
+            input_count, MAX_INPUT_COUNT
+        ):
             msg = (
-                f"input_count must be between 1 and {MAX_INPUT_COUNT}, "
-                f"inclusive. Received: {input_count}"
+                f"input_count must be an integer between 1 and {MAX_INPUT_COUNT}, "
+                f"inclusive. Received: {input_count!r}"
             )
             raise ValueError(msg)
         self._device = device
@@ -69,13 +83,14 @@ class MediaSwitch(MediaSwitchProtocol):
         Raises:
           OSError: Communicating with the switch failed, it didn't change to the
             input, or it reported an input above `input_count`.
-          ValueError: The switch doesn't have the input. Nothing is sent to it.
+          ValueError: The source isn't an integer, or the switch doesn't have the
+            input. Nothing is sent to it.
 
         """
-        if not 1 <= source <= self.input_count:
+        if not _is_integer_in_range(source, self.input_count):
             msg = (
-                f"source must be between 1 and {self.input_count}, inclusive. "
-                f"Received: {source}"
+                f"source must be an integer between 1 and {self.input_count}, "
+                f"inclusive. Received: {source!r}"
             )
             raise ValueError(msg)
         self._select_source(source)

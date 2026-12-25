@@ -74,8 +74,8 @@ def get_media_switch(
     Raises:
       OSError: Communicating with the device failed, or it didn't answer.
       ValueError: The URL is malformed or isn't supported, `timeout_sec` isn't a
-        finite number above 0, or `input_count` is out of range or lower than the
-        input that is selected on the device.
+        finite number above 0, or `input_count` isn't an integer in range, or is
+        lower than the input that is selected on the device.
 
     """
     endpoint = parse_url(url)
