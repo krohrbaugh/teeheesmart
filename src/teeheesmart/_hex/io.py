@@ -190,8 +190,9 @@ class TcpEndpoint:
         Args:
           host (str): Host name or IP address of the device.
           port (int | None): TCP port. Default: None, which uses `DEFAULT_PORT`.
-          timeout_sec (float | None): Timeout, in seconds, for connecting and for
-            each response. Default: None, which uses `DEFAULT_TIMEOUT_SEC`.
+          timeout_sec (float | None): Timeout, in seconds, for each attempt to
+            connect and for each response. Default: None, which uses
+            `DEFAULT_TIMEOUT_SEC`.
 
         Raises:
           ValueError: The timeout isn't a finite number above 0.
@@ -227,7 +228,7 @@ class TcpEndpoint:
 
     @property
     def timeout_sec(self) -> float:
-        """Timeout, in seconds, for connecting and for each response."""
+        """Timeout, in seconds, for each attempt to connect and each response."""
         return self._timeout_sec
 
 
@@ -248,6 +249,10 @@ class TcpDevice:
     # noticed, since sending succeeds before the device has received anything.
     SEND_WAIT_RATIO: float = 0.2
 
+    # A real HSW-1601 occasionally doesn't accept a connection in time, but does accept
+    # the next one
+    CONNECT_ATTEMPTS: int = 3
+
     def __init__(
         self,
         endpoint: TcpEndpoint,
@@ -266,7 +271,8 @@ class TcpDevice:
 
         Raises:
           ConnectionLostError: The connection failed after it was opened.
-          OSError: Connecting to the device failed.
+          OSError: Connecting to the device failed, or timed out
+            `CONNECT_ATTEMPTS` times.
 
         """
         with self._connection_for(instruction) as conn:
@@ -292,7 +298,8 @@ class TcpDevice:
         Raises:
           ConnectionLostError: The connection failed while sending, or during the
             wait. A later failure isn't noticed.
-          OSError: Connecting to the device failed.
+          OSError: Connecting to the device failed, or timed out
+            `CONNECT_ATTEMPTS` times.
 
         """
         with self._connection_for(instruction) as conn:
@@ -315,6 +322,15 @@ class TcpDevice:
                 raise ConnectionLostError(msg) from ex
 
     def _create_connection(self) -> socket.socket:
+        """Connect, trying again only after a timeout. Nothing has been sent yet."""
+        for _ in range(self.CONNECT_ATTEMPTS - 1):
+            try:
+                return self._connect_once()
+            except TimeoutError:
+                LOGGER.debug("Connecting to %s timed out", self._endpoint.host)
+        return self._connect_once()
+
+    def _connect_once(self) -> socket.socket:
         conn = socket.create_connection(
             (self._endpoint.host, self._endpoint.port),
             timeout=self._endpoint.timeout_sec,

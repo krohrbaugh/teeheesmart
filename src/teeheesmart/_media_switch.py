@@ -6,8 +6,8 @@ from typing import Protocol
 # Inputs on the largest switch that TESmart makes
 MAX_INPUT_COUNT = 16
 
-# Seconds to wait to connect to a switch, and for each reply, when the caller
-# doesn't pass a timeout
+# Seconds to wait for each attempt to connect to a switch, and for each reply, when
+# the caller doesn't pass a timeout
 DEFAULT_TIMEOUT_SEC = 0.25
 
 
