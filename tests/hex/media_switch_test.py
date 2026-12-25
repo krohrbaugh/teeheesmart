@@ -7,7 +7,11 @@ import pytest
 
 from teeheesmart import MAX_INPUT_COUNT, Buzzer, LedTimeout
 from teeheesmart._hex.io import Command, ConnectionLostError, Instruction
-from teeheesmart._hex.media_switch import UPDATE_ATTEMPTS, MediaSwitch
+from teeheesmart._hex.media_switch import (
+    SELECT_ATTEMPTS,
+    UPDATE_ATTEMPTS,
+    MediaSwitch,
+)
 
 from .fakes import FakeDevice
 
@@ -189,6 +193,43 @@ class TestCreation:
             QUERY,
             *[switch_to(source) for source in (16, 15, 16)],
             QUERY,
+            switch_to(ORIGINAL_SOURCE),
+        ]
+
+    def test_replies_naming_lower_input_do_not_change_input_count(self) -> None:
+        """A real HSW-1601 sometimes answers with the input it's changing from."""
+        fake_device = FakeDevice(
+            active_input(ORIGINAL_SOURCE),
+            None,  # SWITCH_VIDEO: 16
+            active_input(15),
+            active_input(15),  # SWITCH_VIDEO: 16, again
+            active_input(15),  # SWITCH_VIDEO: 16, again
+            active_input(16),
+            active_input(ORIGINAL_SOURCE),
+        )
+
+        sut = MediaSwitch(fake_device)
+
+        assert sut.input_count == MAX_INPUT_COUNT
+        assert sut.selected_source == ORIGINAL_SOURCE
+
+    def test_detection_stops_when_replies_keep_naming_lower_input(self) -> None:
+        """A switch could answer requests for missing inputs with the active one."""
+        fake_device = FakeDevice(
+            active_input(ORIGINAL_SOURCE),
+            *[active_input(ORIGINAL_SOURCE)] * 8,  # SWITCH_VIDEO: 16 to 9
+            active_input(8),
+            *[active_input(8)] * SELECT_ATTEMPTS,  # SWITCH_VIDEO: 9
+            active_input(ORIGINAL_SOURCE),
+        )
+
+        sut = MediaSwitch(fake_device)
+
+        assert sut.input_count == 8  # noqa: PLR2004
+        assert fake_device.processed_instructions == [
+            QUERY,
+            *[switch_to(source) for source in range(16, 7, -1)],
+            *[switch_to(9)] * SELECT_ATTEMPTS,
             switch_to(ORIGINAL_SOURCE),
         ]
 

@@ -11,6 +11,9 @@ from .io import Command, ConnectionLostError, Instruction, TcpDevice
 # Times to send a status query before giving up, since a reply can be slow
 UPDATE_ATTEMPTS = 3
 
+# Times to request an input during detection while the switch answers with a lower one
+SELECT_ATTEMPTS = 3
+
 BUZZER_VALUES = {Buzzer.MUTED: 0, Buzzer.UNMUTED: 1}
 
 
@@ -291,13 +294,20 @@ class MediaSwitch(MediaSwitchProtocol):
             raise TimeoutError(msg)
 
         # Try the inputs above again, in case their answers were only slow
-        while highest_source < MAX_INPUT_COUNT:
+        attempts = 0
+        while highest_source < MAX_INPUT_COUNT and attempts < SELECT_ATTEMPTS:
+            attempts += 1
             reported_source = self._try_select_source(highest_source + 1)
+            was_silent = reported_source is None
             if reported_source is None:
                 # The switch may have changed input without its reply arriving
                 self.update()
                 reported_source = self.selected_source
-            if reported_source <= highest_source:
+            if reported_source > highest_source:
+                highest_source = reported_source
+                attempts = 0
+            elif was_silent:
                 break
-            highest_source = reported_source
+            # Otherwise ask again, since a real HSW-1601 sometimes answers with the
+            # input that it's changing from
         return highest_source
