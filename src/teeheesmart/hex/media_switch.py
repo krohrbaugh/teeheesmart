@@ -32,6 +32,8 @@ class MediaSwitch(MediaSwitchProtocol):
 
         Raises:
           OSError: Communicating with the device failed, or it didn't answer.
+          ValueError: `input_count` is out of range, or lower than the input that
+            the device reports as active.
 
         """
         if input_count is not None and not 1 <= input_count <= MAX_INPUT_COUNT:
@@ -42,11 +44,17 @@ class MediaSwitch(MediaSwitchProtocol):
             raise ValueError(msg)
         self._device = device
         self._selected_source = 0
-        self._input_count = 0
+        self._input_count = 0  # Unknown until the end of this method
         self._output_count = 1  # Matrix switches not currently supported
         self.update()
         if input_count is None:
             self._determine_input_count()
+        elif self._selected_source > input_count:
+            msg = (
+                f"input_count is {input_count}, but the switch reported that input "
+                f"{self._selected_source} is selected"
+            )
+            raise ValueError(msg)
         else:
             self._input_count = input_count
 
@@ -59,8 +67,8 @@ class MediaSwitch(MediaSwitchProtocol):
           source (int): Input number, from 1 to `input_count`.
 
         Raises:
-          OSError: Communicating with the switch failed, or it didn't change to
-            the input.
+          OSError: Communicating with the switch failed, it didn't change to the
+            input, or it reported an input above `input_count`.
           ValueError: The switch doesn't have the input. Nothing is sent to it.
 
         """
@@ -115,7 +123,8 @@ class MediaSwitch(MediaSwitchProtocol):
         Refresh device state.
 
         Raises:
-          OSError: Communicating with the switch failed, or it didn't answer.
+          OSError: Communicating with the switch failed, it didn't answer, or it
+            reported an input above `input_count`.
 
         """
         error: OSError | None = None
@@ -154,7 +163,14 @@ class MediaSwitch(MediaSwitchProtocol):
         return self._output_count
 
     def _request_source(self, instruction: Instruction) -> int | None:
-        """Return the input that the switch reports, or None if it doesn't."""
+        """
+        Return the input that the switch reports, or None if it doesn't.
+
+        Raises:
+          OSError: Communicating with the switch failed, or it reported an input
+            above the input count, if that's known.
+
+        """
         response = self._device.process(instruction)
         if response is None:
             return None
@@ -164,7 +180,15 @@ class MediaSwitch(MediaSwitchProtocol):
         ):
             LOGGER.warning("Ignored unexpected response: %s", response)
             return None
-        return response.data_value + 1  # Responses count inputs from 0
+        source = response.data_value + 1  # Responses count inputs from 0
+        if self._input_count and source > self._input_count:
+            # A valid answer, so asking again wouldn't help
+            msg = (
+                f"Switch reported that input {source} is selected, but its "
+                f"input_count is {self._input_count}"
+            )
+            raise OSError(msg)
+        return source
 
     def _select_source(self, source: int) -> None:
         """
@@ -203,11 +227,12 @@ class MediaSwitch(MediaSwitchProtocol):
     def _determine_input_count(self) -> None:
         prev_selected_source = self.selected_source
         try:
-            self._input_count = self._find_highest_input(prev_selected_source)
+            input_count = self._find_highest_input(prev_selected_source)
         finally:
             # Also after an error, so that displays aren't left on another input.
-            # The input count may still be unknown, so this can't check against it.
+            # The input count is still unknown, so this can't check against it.
             self._select_source(prev_selected_source)
+        self._input_count = input_count
 
     def _find_highest_input(self, known_source: int) -> int:
         """
