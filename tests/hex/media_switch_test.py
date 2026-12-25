@@ -486,12 +486,12 @@ class TestSettings:
 class TestSetBuzzer:
     """Tests for the values that `MediaSwitch.set_buzzer` accepts."""
 
-    @pytest.mark.parametrize("buzzer", [True, False, 0, 1, None])
+    @pytest.mark.parametrize("buzzer", [True, False, 0, 1, None, "muted", "unmuted"])
     def test_rejects_other_values(self, buzzer: object) -> None:
-        """Booleans are rejected too, since `True` used to mean mute."""
+        """Includes booleans, since `True` used to mean mute, and members' values."""
         (sut, fake_device) = create_media_switch()
 
-        with pytest.raises(ValueError, match="is not a valid Buzzer"):
+        with pytest.raises(ValueError, match="must be a Buzzer member"):
             sut.set_buzzer(cast("Buzzer", buzzer))
 
         assert fake_device.sent_instructions == []
@@ -518,12 +518,15 @@ class TestSetLedTimeout:
             Instruction(Command.LED_TIMEOUT_SECONDS, seconds)
         ]
 
-    @pytest.mark.parametrize("led_timeout", [-1, 20, None])
+    @pytest.mark.parametrize(
+        "led_timeout",
+        [-1, 20, None, False, True, 0.0, 10.0, 30.0, 0, 10, 30],
+    )
     def test_rejects_other_values(self, led_timeout: object) -> None:
         """Nothing is sent, so the LEDs aren't left on permanently by mistake."""
         (sut, fake_device) = create_media_switch()
 
-        with pytest.raises(ValueError, match="is not a valid LedTimeout"):
+        with pytest.raises(ValueError, match="must be a LedTimeout member"):
             sut.set_led_timeout(cast("LedTimeout", led_timeout))
 
         assert fake_device.sent_instructions == []
