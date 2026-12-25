@@ -1,7 +1,7 @@
 name: Release
 
 # Publishing a GitHub release, including a pre-release, uploads the package to
-# PyPI. The README describes how to make a release.
+# PyPI. CONTRIBUTING.md describes how to make a release.
 on:
   release:
     types:
