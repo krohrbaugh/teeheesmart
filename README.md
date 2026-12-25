@@ -57,7 +57,7 @@ A number that's too low causes an error once a higher input is selected on the s
 
 ### Timeout
 
-The library waits up to 0.25 seconds (`DEFAULT_TIMEOUT_SEC`) to connect, and for each
+The library waits up to 0.5 seconds (`DEFAULT_TIMEOUT_SEC`) to connect, and for each
 reply. If connecting times out, it tries up to 3 times in total, since switches
 occasionally miss one. For a slower switch or network, pass a longer timeout:
 

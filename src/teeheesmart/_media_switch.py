@@ -8,7 +8,7 @@ MAX_INPUT_COUNT = 16
 
 # Seconds to wait for each attempt to connect to a switch, and for each reply, when
 # the caller doesn't pass a timeout
-DEFAULT_TIMEOUT_SEC = 0.25
+DEFAULT_TIMEOUT_SEC = 0.5
 
 
 @unique
