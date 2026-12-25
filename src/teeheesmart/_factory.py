@@ -1,13 +1,11 @@
 """Creates the media switch that matches a device URL."""
 
-from typing import TYPE_CHECKING
-
 from ._constants import PROTOCOL_HEX, SCHEME_TCP
 from ._hex import get_tcp_media_switch
-from ._url_parser import parse_url
 
-if TYPE_CHECKING:
-    from ._media_switch import MediaSwitch
+# Imported at runtime too, so that tools can resolve the public function's annotations
+from ._media_switch import MediaSwitch  # noqa: TC001
+from ._url_parser import parse_url
 
 
 def get_media_switch(
