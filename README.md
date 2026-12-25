@@ -86,6 +86,10 @@ except OSError as error:
 - `update()`, and creating a media switch, raise if the switch doesn't answer after
   three tries.
 - `select_source()` raises if the switch didn't change to the input.
+- `update()` and `select_source()` raise if the switch reports an input above
+  `media_switch.input_count`, which means that the count is too low. `selected_source`
+  keeps its last valid value. To detect the count again, create the media switch
+  without `input_count`.
 - `set_buzzer()` and `set_led_timeout()` only raise if the connection fails before
   their short wait ends. Switches never confirm these settings, so there's no way to
   tell whether they were applied.
@@ -93,7 +97,8 @@ except OSError as error:
 Values that aren't valid raise a `ValueError` instead, and nothing is sent to the
 switch. For example, `select_source()` only accepts inputs from 1 to
 `media_switch.input_count`, and the optional `input_count` of `get_media_switch()`
-can be from 1 to `teeheesmart.MAX_INPUT_COUNT`.
+can be from 1 to `teeheesmart.MAX_INPUT_COUNT`. Creating a media switch also raises a
+`ValueError` if `input_count` is lower than the input that is selected on the switch.
 
 ### Simulated switch
 

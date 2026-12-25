@@ -72,7 +72,8 @@ def get_media_switch(
       input_count (int | None): Number of inputs on the device, if known, from 1
         to `MAX_INPUT_COUNT`. Default: None, which detects it by selecting inputs
         from the highest down, switching the connected displays while it runs. Pass
-        the value from an earlier `MediaSwitch.input_count` to skip detection.
+        the value from an earlier `MediaSwitch.input_count` to skip detection. A
+        value that's too low is only noticed when a higher input is selected.
 
     Returns:
       MediaSwitch: Representation of the media switch device, including methods for
@@ -81,7 +82,8 @@ def get_media_switch(
     Raises:
       OSError: Communicating with the device failed, or it didn't answer.
       ValueError: The URL is malformed or isn't supported, `timeout_sec` isn't a
-        finite number above 0, or `input_count` is out of range.
+        finite number above 0, or `input_count` is out of range or lower than the
+        input that is selected on the device.
 
     """
     endpoint = parse_url(url)

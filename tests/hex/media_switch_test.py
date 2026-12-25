@@ -203,6 +203,56 @@ class TestCreation:
         with pytest.raises(ValueError, match="input_count must be between"):
             MediaSwitch(FakeDevice(), input_count=input_count)
 
+    def test_input_count_can_equal_active_input(self) -> None:
+        """The last input can be the active one."""
+        fake_device = FakeDevice(active_input(INPUT_COUNT))
+
+        sut = MediaSwitch(fake_device, input_count=INPUT_COUNT)
+
+        assert sut.selected_source == INPUT_COUNT
+
+    def test_input_count_below_active_input_raises(self) -> None:
+        """The error names both numbers, and the switch is only asked once."""
+        fake_device = FakeDevice(active_input(12))
+
+        with pytest.raises(ValueError, match=r"input_count is 4, .* input 12 is"):
+            MediaSwitch(fake_device, input_count=4)
+
+        assert fake_device.processed_instructions == [QUERY]
+
+    def test_detected_input_count_limits_later_reports(self) -> None:
+        """A detected count is checked in the same way as a given one."""
+        fake_device = FakeDevice(
+            active_input(1),
+            *[None] * 14,  # SWITCH_VIDEO: 16 to 3
+            active_input(2),
+            None,  # SWITCH_VIDEO: 3, again
+            active_input(1),
+        )
+        sut = MediaSwitch(fake_device)
+        assert sut.input_count == 2  # noqa: PLR2004
+        fake_device.script(active_input(3))
+
+        with pytest.raises(OSError, match="input_count is 2"):
+            sut.update()
+
+        assert sut.selected_source == 1
+
+    def test_restoring_input_accepts_reports_above_detected_count(self) -> None:
+        """An input selected on the switch meanwhile doesn't stop the restore."""
+        fake_device = FakeDevice(
+            active_input(ORIGINAL_SOURCE),
+            None,  # SWITCH_VIDEO: 16
+            active_input(15),
+            None,  # SWITCH_VIDEO: 16, again
+            active_input(16),  # SWITCH_VIDEO: original input
+            active_input(ORIGINAL_SOURCE),
+        )
+
+        sut = MediaSwitch(fake_device)
+
+        assert sut.selected_source == ORIGINAL_SOURCE
+
 
 class TestUpdate:
     """Tests for `MediaSwitch.update`."""
@@ -262,6 +312,17 @@ class TestUpdate:
         with pytest.raises(ConnectionRefusedError):
             sut.update()
 
+        assert fake_device.processed_instructions == [QUERY]
+
+    def test_raises_for_input_above_input_count(self) -> None:
+        """The state is unchanged, and a valid answer isn't asked for again."""
+        (sut, fake_device) = create_media_switch()
+        fake_device.script(active_input(INPUT_COUNT + 1), active_input(NEW_SOURCE))
+
+        with pytest.raises(OSError, match=r"input 9 is selected, .* input_count is 8"):
+            sut.update()
+
+        assert sut.selected_source == ORIGINAL_SOURCE
         assert fake_device.processed_instructions == [QUERY]
 
 
@@ -328,6 +389,25 @@ class TestSelectSource:
             sut.select_source(NEW_SOURCE)
 
         assert sut.selected_source == ORIGINAL_SOURCE
+
+    @pytest.mark.parametrize(
+        "earlier_responses", [[], [None]], ids=["to the request", "to the query"]
+    )
+    def test_raises_for_input_above_input_count(
+        self, earlier_responses: list[Instruction | None]
+    ) -> None:
+        """The state is unchanged, whichever answer reports the input."""
+        (sut, fake_device) = create_media_switch()
+        fake_device.script(*earlier_responses, active_input(INPUT_COUNT + 1))
+
+        with pytest.raises(OSError, match=r"input 9 is selected, .* input_count is 8"):
+            sut.select_source(NEW_SOURCE)
+
+        assert sut.selected_source == ORIGINAL_SOURCE
+        assert (
+            fake_device.processed_instructions
+            == [switch_to(NEW_SOURCE), QUERY][: len(earlier_responses) + 1]
+        )
 
     def test_raises_when_connection_is_lost(self) -> None:
         """The request isn't sent again."""
