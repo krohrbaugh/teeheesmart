@@ -49,8 +49,8 @@ def get_media_switch(
         + tcp://localhost:8080#hex
             Scheme: tcp, Host: localhost, Port: 8080, Protocol: hex
 
-      IPv6 addresses need brackets, such as `[fe80::1]:5000`. Anything else in the
-      URL, such as a path, a query or credentials, is an error. Only a single
+      IPv6 addresses need brackets, such as `[2001:db8::1]:5000`. Anything else in
+      the URL, such as a path, a query or credentials, is an error. Only a single
       slash at the end is ignored.
 
     Args:
