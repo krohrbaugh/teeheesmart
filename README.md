@@ -70,14 +70,23 @@ input that it tries.
 ### Async code
 
 `get_media_switch()` and the methods of a media switch block, so run them in a thread.
-There's no built-in locking, so use one lock for all calls to the same switch:
+There's no built-in locking, so use one lock for all calls to the same switch, and take
+it inside the thread:
 
 ```py
-lock = asyncio.Lock()
+lock = threading.Lock()
 
-async with lock:
-    await asyncio.to_thread(media_switch.select_source, 3)
+
+def select_source(source: int) -> None:
+    with lock:
+        media_switch.select_source(source)
+
+
+await asyncio.to_thread(select_source, 3)
 ```
+
+Cancelling doesn't stop a call that has started. An `asyncio.Lock` would be released
+right away, and let another call start before that one ends.
 
 Reading properties, such as `selected_source`, doesn't block.
 
