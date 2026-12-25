@@ -105,13 +105,15 @@ class MediaSwitch(MediaSwitchProtocol):
 
         Raises:
           OSError: Communicating with the switch failed.
-          ValueError: The value isn't one of the `Buzzer` values. Nothing is sent
+          ValueError: The value isn't a `Buzzer` member. Nothing is sent
             to the switch.
 
         """
         # Callers without type checking can pass anything, which this rejects
-        value = BUZZER_VALUES[Buzzer(buzzer)]
-        self._device.send(Instruction(Command.MUTE_BUZZER, value))
+        if type(buzzer) is not Buzzer:
+            msg = f"buzzer must be a Buzzer member. Received: {buzzer!r}"
+            raise ValueError(msg)
+        self._device.send(Instruction(Command.MUTE_BUZZER, BUZZER_VALUES[buzzer]))
 
     @override
     def set_led_timeout(self, led_timeout: LedTimeout) -> None:
@@ -124,13 +126,17 @@ class MediaSwitch(MediaSwitchProtocol):
 
         Raises:
           OSError: Communicating with the switch failed.
-          ValueError: The timeout isn't one of the `LedTimeout` values. Nothing is
+          ValueError: The timeout isn't a `LedTimeout` member. Nothing is
             sent to the switch.
 
         """
-        # Callers without type checking can pass anything, which this rejects
-        seconds = LedTimeout(led_timeout).value
-        self._device.send(Instruction(Command.LED_TIMEOUT_SECONDS, seconds))
+        # Callers without type checking can pass anything, which this rejects. Looking
+        # up the member with `LedTimeout(led_timeout)` would accept equal values, so
+        # `False` would keep the LEDs on permanently.
+        if type(led_timeout) is not LedTimeout:
+            msg = f"led_timeout must be a LedTimeout member. Received: {led_timeout!r}"
+            raise ValueError(msg)
+        self._device.send(Instruction(Command.LED_TIMEOUT_SECONDS, led_timeout.value))
 
     @override
     def update(self) -> None:

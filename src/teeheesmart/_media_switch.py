@@ -73,7 +73,7 @@ class MediaSwitch(Protocol):
           buzzer (Buzzer): `Buzzer.MUTED` or `Buzzer.UNMUTED`.
 
         Raises:
-          ValueError: The value isn't one of the `Buzzer` values.
+          ValueError: The value isn't a `Buzzer` member.
 
         """
 
@@ -86,7 +86,7 @@ class MediaSwitch(Protocol):
             on permanently.
 
         Raises:
-          ValueError: The timeout isn't one of the `LedTimeout` values.
+          ValueError: The timeout isn't a `LedTimeout` member.
 
         """
 
