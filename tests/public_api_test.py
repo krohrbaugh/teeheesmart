@@ -4,15 +4,26 @@ import pkgutil
 
 import teeheesmart
 
+# Written out, since callers break if a name is removed from the package
+SUPPORTED_NAMES = {
+    "DEFAULT_TIMEOUT_SEC",
+    "MAX_INPUT_COUNT",
+    "Buzzer",
+    "LedTimeout",
+    "MediaSwitch",
+    "get_media_switch",
+}
+
 
 class TestPublicApi:
     """Tests for the boundary between the public API and the implementation."""
 
-    def test_only_exposes_names_in_all(self) -> None:
-        """Callers can't come to rely on a name that isn't supported."""
+    def test_only_exposes_supported_names(self) -> None:
+        """Adding, renaming or removing a name needs a deliberate change here."""
         names = {name for name in vars(teeheesmart) if not name.startswith("_")}
 
-        assert names == set(teeheesmart.__all__)
+        assert names == SUPPORTED_NAMES
+        assert set(teeheesmart.__all__) == SUPPORTED_NAMES
 
     def test_modules_are_private(self) -> None:
         """Includes modules that importing the package doesn't load."""
