@@ -67,7 +67,6 @@ fixture-parentheses = false
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = [
     "S101", # Asserts allowed in tests
-    "S311", # Random test values don't need to be cryptographically secure
 ]
 
 [tool.ruff.lint.pyupgrade]
