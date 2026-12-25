@@ -7,7 +7,7 @@ import time
 import pytest
 
 from teeheesmart import DEFAULT_TIMEOUT_SEC, get_media_switch
-from teeheesmart.hex import get_tcp_media_switch
+from teeheesmart._hex import get_tcp_media_switch
 
 from .hex.fakes import FakeClock, FakeSocket
 

@@ -6,7 +6,7 @@ from .io import TcpDevice, TcpEndpoint
 from .media_switch import MediaSwitch
 
 if TYPE_CHECKING:
-    from teeheesmart.media_switch import MediaSwitch as MediaSwitchProtocol
+    from teeheesmart._media_switch import MediaSwitch as MediaSwitchProtocol
 
 
 def get_tcp_media_switch(

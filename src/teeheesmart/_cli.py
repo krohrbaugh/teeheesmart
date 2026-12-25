@@ -6,9 +6,9 @@ import sys
 from typing import TYPE_CHECKING
 
 from ._constants import LOGGER
-from .hex._simulator import SimulatedSwitch
-from .hex.io import TcpEndpoint
-from .media_switch import MAX_INPUT_COUNT
+from ._hex.io import TcpEndpoint
+from ._hex.simulator import SimulatedSwitch
+from ._media_switch import MAX_INPUT_COUNT
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence

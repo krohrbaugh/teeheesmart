@@ -2,7 +2,7 @@
 
 import pytest
 
-from teeheesmart.url_parser import (
+from teeheesmart._url_parser import (
     _DEFAULT_PORT_TCP,
     _DEFAULT_PROTOCOL,
     _DEFAULT_SCHEME,

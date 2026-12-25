@@ -10,7 +10,7 @@ import socketserver
 from typing import override
 
 from teeheesmart._constants import LOGGER
-from teeheesmart.media_switch import MAX_INPUT_COUNT
+from teeheesmart._media_switch import MAX_INPUT_COUNT
 
 from .io import Command, Instruction, TcpEndpoint
 

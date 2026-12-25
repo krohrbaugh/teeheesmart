@@ -3,8 +3,8 @@
 from typing import override
 
 from teeheesmart._constants import LOGGER
-from teeheesmart.media_switch import MAX_INPUT_COUNT, Buzzer, LedTimeout
-from teeheesmart.media_switch import MediaSwitch as MediaSwitchProtocol
+from teeheesmart._media_switch import MAX_INPUT_COUNT, Buzzer, LedTimeout
+from teeheesmart._media_switch import MediaSwitch as MediaSwitchProtocol
 
 from .io import Command, ConnectionLostError, Instruction, TcpDevice
 
