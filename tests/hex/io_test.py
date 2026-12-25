@@ -1,7 +1,6 @@
 """Tests for Hex protocol instructions and TCP communication."""
 
 import math
-import random
 import socket
 import time
 
@@ -19,61 +18,57 @@ from teeheesmart.hex.io import (
 
 from .fakes import FakeClock, FakeSocket
 
+# Supported command IDs and names, written out so that these tests don't depend on
+# the enumeration being right
+SUPPORTED_COMMANDS = [
+    (1, "SWITCH_VIDEO"),
+    (2, "MUTE_BUZZER"),
+    (3, "LED_TIMEOUT_SECONDS"),
+    (16, "QUERY_ACTIVE_INPUT"),
+    (17, "CURRENT_ACTIVE_INPUT"),
+]
+
+# IDs at the limits and next to supported ones, and 129 (0x81), which is TESmart's
+# auto input detection command
+UNSUPPORTED_COMMAND_IDS = [0, 4, 15, 18, 129, 255]
+
 
 class TestCommand:
     """Tests for `Command`."""
 
-    def test_is_supported_returns_true_for_known_command_id(self) -> None:
-        """A command in the enumeration is supported."""
-        valid_cmd = gen_valid_cmd()
+    def test_is_supported_returns_true_only_for_known_command_ids(self) -> None:
+        """Every byte value, and one on either side, is recognized correctly."""
+        expected = [cmd_id for cmd_id, _ in SUPPORTED_COMMANDS]
 
-        result = Command.is_supported(valid_cmd)
+        result = [cmd_id for cmd_id in range(-1, 257) if Command.is_supported(cmd_id)]
 
-        assert result is True
-
-    def test_is_supported_returns_false_for_unknown_command_id(self) -> None:
-        """An ID outside the enumeration is not supported."""
-        invalid_cmd_id = gen_invalid_cmd_id()
-
-        result = Command.is_supported(invalid_cmd_id)
-
-        assert result is False
+        assert result == expected
 
 
 class TestInstruction:
     """Tests for `Instruction`."""
 
-    def test_name_returns_command_name_for_supported_commands(self) -> None:
-        """A supported instruction is named after its command."""
-        valid_cmd = gen_valid_cmd()
+    @pytest.mark.parametrize(("cmd_id", "name"), SUPPORTED_COMMANDS)
+    def test_supported_command_has_its_id_and_name(
+        self, cmd_id: int, name: str
+    ) -> None:
+        """A supported instruction has its command's ID and name."""
+        result = Instruction(cmd_id)
 
-        result = Instruction(valid_cmd)
+        assert result.id == cmd_id
+        assert result.name == name
+        assert result.is_supported
 
-        assert result.name == valid_cmd.name
+    @pytest.mark.parametrize("cmd_id", UNSUPPORTED_COMMAND_IDS)
+    def test_unsupported_command_keeps_id_and_has_placeholder_name(
+        self, cmd_id: int
+    ) -> None:
+        """An unsupported instruction keeps its ID, but has no name of its own."""
+        result = Instruction(cmd_id)
 
-    def test_name_returns_unsupported_for_unsupported_commands(self) -> None:
-        """An unsupported instruction has a placeholder name."""
-        invalid_cmd_id = gen_invalid_cmd_id()
-
-        result = Instruction(invalid_cmd_id)
-
-        assert result.name == Instruction.UNSUPPORTED_COMMAND_NAME
-
-    def test_id_returns_command_id_for_supported_commands(self) -> None:
-        """A supported instruction has its command's ID."""
-        valid_cmd = gen_valid_cmd()
-
-        result = Instruction(valid_cmd)
-
-        assert result.id == valid_cmd.value
-
-    def test_id_returns_unsupported_command_id_for_unsupported_commands(self) -> None:
-        """An unsupported instruction keeps the ID it was created with."""
-        invalid_cmd_id = gen_invalid_cmd_id()
-
-        result = Instruction(invalid_cmd_id)
-
-        assert result.id == invalid_cmd_id
+        assert result.id == cmd_id
+        assert result.name == "UNSUPPORTED"
+        assert not result.is_supported
 
     @pytest.mark.parametrize("cmd_id", [0, 254, 255])
     def test_accepts_command_id_that_fits_in_a_byte(self, cmd_id: int) -> None:
@@ -108,16 +103,14 @@ class TestInstruction:
         ):
             Instruction(Command.SWITCH_VIDEO, data_value)
 
-    def test_frame_returns_list_of_data(self) -> None:
+    @pytest.mark.parametrize("cmd_id", [cmd_id for cmd_id, _ in SUPPORTED_COMMANDS])
+    def test_frame_returns_list_of_data(self, cmd_id: int) -> None:
         """The frame wraps the command ID and data value in the header and footer."""
-        valid_cmd = gen_valid_cmd()
-        data_value = 5
-        expected = [0xAA, 0xBB, 0x03, valid_cmd, data_value, 0xEE]
-        instruction = Instruction(valid_cmd, data_value)
+        instruction = Instruction(cmd_id, 5)
 
         result = instruction.frame
 
-        assert result == expected
+        assert result == [0xAA, 0xBB, 0x03, cmd_id, 5, 0xEE]
 
 
 class TestCodec:
@@ -210,7 +203,7 @@ class TestTcpEndpoint:
 
     def test_port_returns_specified_value_when_provided(self) -> None:
         """A given port replaces the default."""
-        expected = gen_port()
+        expected = 1337
 
         sut = TcpEndpoint(self._host, expected)
 
@@ -228,19 +221,19 @@ class TestTcpEndpoint:
         """A given timeout replaces the default."""
         expected = 0.5
 
-        sut = TcpEndpoint(self._host, gen_port(), expected)
+        sut = TcpEndpoint(self._host, 1337, expected)
 
         assert sut.timeout_sec == expected
 
     def test_timeout_returns_default_when_none_provided(self) -> None:
         """A timeout of None means the default, as it does for the port."""
-        sut = TcpEndpoint(self._host, gen_port(), None)
+        sut = TcpEndpoint(self._host, 1337, None)
 
         assert sut.timeout_sec == DEFAULT_TIMEOUT_SEC
 
     def test_timeout_returns_default_when_elided(self) -> None:
         """Leaving out the timeout means the default timeout."""
-        sut = TcpEndpoint(self._host, gen_port())
+        sut = TcpEndpoint(self._host, 1337)
 
         assert sut.timeout_sec == DEFAULT_TIMEOUT_SEC
 
@@ -558,21 +551,3 @@ class TestTcpDevice:
     def create_device(self) -> TcpDevice:
         """Return a device whose endpoint is localhost."""
         return TcpDevice(TcpEndpoint("localhost"))
-
-
-#
-# Helpers
-#
-def gen_invalid_cmd_id() -> int:
-    """Return a random command ID that isn't supported."""
-    return random.randrange(64, 128)
-
-
-def gen_valid_cmd() -> Command:
-    """Return a random supported command."""
-    return random.choice(list(Command))
-
-
-def gen_port() -> int:
-    """Return a random port from the dynamic range."""
-    return random.randrange(49152, 65535)
