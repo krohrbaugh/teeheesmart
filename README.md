@@ -30,7 +30,7 @@ print(media_switch.selected_source, media_switch.input_count)
 
 Only the names that you can import directly from `teeheesmart` are supported. Anything
 that starts with an underscore can change in any release. Minor releases may add to
-`MediaSwitch`, causing breaking changes.
+`MediaSwitch`, causing breaking changes for protocol implementers.
 
 ### Device URL
 
