@@ -45,10 +45,11 @@ class MediaSwitch(Protocol):
     anything to the switch.
 
     Every method raises an `OSError`, such as `TimeoutError`, when communicating
-    with the switch fails, or when the switch reports an input above `input_count`,
-    which leaves `selected_source` unchanged. A switch never confirms settings, such
-    as the buzzer, so for those no error only means that no failure was noticed
-    shortly after sending.
+    with the switch fails, or when the switch reports an input above `input_count`.
+    After an error, `selected_source` is the last valid input that the switch
+    reported, which can be from earlier in the same call. A switch never confirms
+    settings, such as the buzzer, so for those no error only means that no failure
+    was noticed shortly after sending.
     """
 
     def select_source(self, source: int) -> None:
