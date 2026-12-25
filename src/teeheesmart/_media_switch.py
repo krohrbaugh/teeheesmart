@@ -60,7 +60,8 @@ class MediaSwitch(Protocol):
           source (int): Input number, from 1 to `input_count`.
 
         Raises:
-          ValueError: The switch doesn't have the input.
+          ValueError: The source isn't an integer, or the switch doesn't have the
+            input.
 
         """
 
