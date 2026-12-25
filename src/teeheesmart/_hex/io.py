@@ -1,8 +1,8 @@
 """Hex protocol instructions, and the TCP connection that carries them."""
 
 import contextlib
-import math
 import socket
+import threading
 import time
 from enum import IntEnum, unique
 from typing import TYPE_CHECKING, override
@@ -173,6 +173,26 @@ class Codec:
         return [cmd_id, data_value]
 
 
+# Highest timeout that is accepted, since sockets raise an `OverflowError` if it's too
+# high. Python has no constant for their limit. This one is for locks, and is just below
+# it on Linux and macOS (292 years), and well below it on Windows (49 days).
+MAX_TIMEOUT_SEC: float = threading.TIMEOUT_MAX
+
+
+def _is_valid_timeout(value: object) -> bool:
+    """
+    Return whether the value is a number above 0 that sockets accept as a timeout.
+
+    Callers without type checking can pass anything. Booleans are integers in
+    Python, so type checkers accept them, but `True` doesn't mean 1 second.
+    """
+    return (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and 0 < value <= MAX_TIMEOUT_SEC
+    )
+
+
 class TcpEndpoint:
     """Hex Protocol TCP endpoint location details."""
 
@@ -195,15 +215,14 @@ class TcpEndpoint:
             `DEFAULT_TIMEOUT_SEC`.
 
         Raises:
-          ValueError: The timeout isn't a finite number above 0.
+          ValueError: The timeout isn't a number above 0, or is higher than
+            `MAX_TIMEOUT_SEC`.
 
         """
-        if timeout_sec is not None and not (
-            math.isfinite(timeout_sec) and timeout_sec > 0
-        ):
+        if timeout_sec is not None and not _is_valid_timeout(timeout_sec):
             msg = (
-                "Timeout must be a finite number of seconds above 0. "
-                f"Received: {timeout_sec}"
+                "Timeout must be a number of seconds above 0, and at most "
+                f"{MAX_TIMEOUT_SEC:.0f}. Received: {timeout_sec!r}"
             )
             raise ValueError(msg)
         self._host = host
