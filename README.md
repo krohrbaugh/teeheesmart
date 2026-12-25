@@ -29,7 +29,9 @@ print(media_switch.selected_source, media_switch.input_count)
 ```
 
 Only the names that you can import directly from `teeheesmart` are supported. Anything
-that starts with an underscore can change in any release.
+that starts with an underscore can change in any release. Minor releases can add to
+`MediaSwitch`, so if you implement it yourself, such as for a test fake, you may need to
+update your version.
 
 ### Device URL
 
@@ -37,7 +39,7 @@ The device URL takes the form `<scheme>://<host>:<port>#<protocol>`. Only the ho
 required, so `10.0.0.1` is the same as `tcp://10.0.0.1:5000#hex`. `tcp` and `hex` are
 the only supported scheme and protocol.
 
-IPv6 addresses need brackets, such as `[fe80::1]:5000`.
+IPv6 addresses need brackets, such as `[2001:db8::1]:5000`.
 
 ### Input detection
 
