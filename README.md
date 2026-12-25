@@ -94,6 +94,31 @@ Switches never reply to `set_buzzer()` and `set_led_timeout()`. After sending, t
 wait for 20% of the timeout, to notice if the connection fails. That's 0.05 seconds by
 default, and 0.2 seconds with a timeout of 1 second.
 
+### Async code
+
+Creating a media switch and calling its methods block until the switch answers or the
+timeout passes. In async code, run them in a thread:
+
+```py
+import asyncio
+
+from teeheesmart import get_media_switch
+
+
+async def main():
+    media_switch = await asyncio.to_thread(get_media_switch, "10.0.0.1", input_count=16)
+    lock = asyncio.Lock()
+
+    async with lock:
+        await asyncio.to_thread(media_switch.select_source, 3)
+
+
+asyncio.run(main())
+```
+
+Reading properties, such as `selected_source`, doesn't block. A media switch does no
+locking of its own, so use one lock for all calls to the same switch.
+
 ### Errors
 
 Creating a media switch and calling its methods raise an `OSError`, such as

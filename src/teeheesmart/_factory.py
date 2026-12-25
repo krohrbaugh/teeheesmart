@@ -19,6 +19,9 @@ def get_media_switch(
     """
     Create media switch representation for the device at the specified URL.
 
+    This blocks while communicating with the device, so async code should run it in a
+    thread, such as with `asyncio.to_thread`.
+
     Currently supported:
       + Schemes:
         + TCP (identifier: tcp)
