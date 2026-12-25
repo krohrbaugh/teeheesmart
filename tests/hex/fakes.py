@@ -1,8 +1,28 @@
 """Fakes that stand in for a TESmart device."""
 
+import math
 from typing import override
 
-from teeheesmart._hex.io import Instruction, TcpDevice, TcpEndpoint
+from teeheesmart._hex.io import (
+    MAX_TIMEOUT_SEC,
+    Instruction,
+    TcpDevice,
+    TcpEndpoint,
+)
+
+# Numbers out of range, and values that aren't numbers, although `True` equals 1
+INVALID_TIMEOUTS = [
+    0,
+    -0.1,
+    math.nan,
+    math.inf,
+    -math.inf,
+    MAX_TIMEOUT_SEC + 1,
+    10**400,  # Too large for a float
+    True,
+    False,
+    "0.25",
+]
 
 
 #

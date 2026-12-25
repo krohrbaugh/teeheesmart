@@ -1,13 +1,15 @@
 """Tests for Hex protocol instructions and TCP communication."""
 
-import math
+import re
 import socket
 import time
+from typing import cast
 
 import pytest
 
 from teeheesmart import DEFAULT_TIMEOUT_SEC
 from teeheesmart._hex.io import (
+    MAX_TIMEOUT_SEC,
     Codec,
     Command,
     ConnectionLostError,
@@ -16,7 +18,7 @@ from teeheesmart._hex.io import (
     TcpEndpoint,
 )
 
-from .fakes import FakeClock, FakeSocket
+from .fakes import INVALID_TIMEOUTS, FakeClock, FakeSocket
 
 # Supported command IDs and names, written out so that these tests don't depend on
 # the enumeration being right
@@ -237,20 +239,28 @@ class TestTcpEndpoint:
 
         assert sut.timeout_sec == DEFAULT_TIMEOUT_SEC
 
-    @pytest.mark.parametrize("timeout_sec", [0.001, 1, 3600.0])
-    def test_accepts_finite_timeout_above_zero(self, timeout_sec: float) -> None:
+    @pytest.mark.parametrize("timeout_sec", [0.001, 1, 3600.0, MAX_TIMEOUT_SEC])
+    def test_accepts_timeout_in_range(self, timeout_sec: float) -> None:
         """Short, whole and long timeouts are used as given."""
         sut = TcpEndpoint(self._host, timeout_sec=timeout_sec)
 
         assert sut.timeout_sec == timeout_sec
 
-    @pytest.mark.parametrize("timeout_sec", [0, -0.1, math.nan, math.inf, -math.inf])
-    def test_rejects_invalid_timeout(self, timeout_sec: float) -> None:
-        """A timeout that isn't finite and above 0 is reported with its value."""
+    def test_sockets_accept_highest_timeout(self) -> None:
+        """The limit is low enough that a socket never raises an OverflowError."""
+        with socket.socket() as sut:
+            sut.settimeout(MAX_TIMEOUT_SEC)
+
+            assert sut.gettimeout() == MAX_TIMEOUT_SEC
+
+    @pytest.mark.parametrize("timeout_sec", INVALID_TIMEOUTS)
+    def test_rejects_invalid_timeout(self, timeout_sec: object) -> None:
+        """A timeout that isn't a number in range is reported with its value."""
         with pytest.raises(
-            ValueError, match=rf"finite number of seconds above 0.*: {timeout_sec}$"
+            ValueError,
+            match=rf"number of seconds above 0.*: {re.escape(repr(timeout_sec))}$",
         ):
-            TcpEndpoint(self._host, timeout_sec=timeout_sec)
+            TcpEndpoint(self._host, timeout_sec=cast("float", timeout_sec))
 
 
 class TestTcpDevice:

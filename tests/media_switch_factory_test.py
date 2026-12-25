@@ -1,15 +1,15 @@
 """Tests for the functions that create media switches."""
 
-import math
 import socket
 import time
+from typing import cast
 
 import pytest
 
 from teeheesmart import DEFAULT_TIMEOUT_SEC, get_media_switch
 from teeheesmart._hex import get_tcp_media_switch
 
-from .hex.fakes import FakeClock, FakeSocket
+from .hex.fakes import INVALID_TIMEOUTS, FakeClock, FakeSocket
 
 
 class TestGetMediaSwitch:
@@ -39,9 +39,9 @@ class TestGetMediaSwitch:
         assert connect_timeouts == [DEFAULT_TIMEOUT_SEC]
         assert fake_socket.timeout == DEFAULT_TIMEOUT_SEC
 
-    @pytest.mark.parametrize("timeout_sec", [0, -0.1, math.nan, math.inf, -math.inf])
+    @pytest.mark.parametrize("timeout_sec", INVALID_TIMEOUTS)
     def test_rejects_invalid_timeout_before_connecting(
-        self, monkeypatch: pytest.MonkeyPatch, timeout_sec: float
+        self, monkeypatch: pytest.MonkeyPatch, timeout_sec: object
     ) -> None:
         """An invalid timeout is an error in the call, not a connection failure."""
         connections: list[object] = []
@@ -53,7 +53,9 @@ class TestGetMediaSwitch:
         monkeypatch.setattr(socket, "create_connection", create_connection)
 
         with pytest.raises(ValueError, match="Timeout must be"):
-            get_media_switch("127.0.0.1", timeout_sec=timeout_sec, input_count=16)
+            get_media_switch(
+                "127.0.0.1", timeout_sec=cast("float", timeout_sec), input_count=16
+            )
 
         assert connections == []
 
