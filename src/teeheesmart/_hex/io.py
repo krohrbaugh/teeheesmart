@@ -301,11 +301,7 @@ class TcpDevice:
         if data is None:
             LOGGER.debug("No response to %s", instruction)
             return None
-        try:
-            return Codec.decode(data)
-        except ValueError as ex:
-            LOGGER.warning("Ignored invalid response to %s: %s", instruction, ex)
-            return None
+        return Codec.decode(data)
 
     def send(self, instruction: Instruction) -> None:
         """
@@ -358,7 +354,7 @@ class TcpDevice:
         return conn
 
     def _receive(self, conn: socket.socket) -> bytes | None:
-        """Return a full response, or None if it doesn't arrive in time."""
+        """Return a response with a valid header, or None if none arrives in time."""
         # Responses can arrive in pieces, which share one timeout
         deadline = time.monotonic() + self._endpoint.timeout_sec
         data = b""
@@ -372,7 +368,22 @@ class TcpDevice:
                 data += self._receive_chunk(conn, Instruction.SIZE_BYTES - len(data))
             except TimeoutError:
                 return None
+            data = self._skip_leftovers(data)
         return data
+
+    @staticmethod
+    def _skip_leftovers(data: bytes) -> bytes:
+        """
+        Drop bytes from the front until the rest can be the start of a response.
+
+        A real HSW-1601 can send the end of a late response to the next connection.
+        """
+        start = 0
+        while not data.startswith(Instruction.HEADER[: len(data) - start], start):
+            start += 1
+        if start:
+            LOGGER.debug("Skipped leftover bytes: %s", data[:start].hex(" "))
+        return data[start:]
 
     @staticmethod
     def _receive_chunk(conn: socket.socket, max_bytes: int) -> bytes:
