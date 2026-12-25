@@ -59,6 +59,10 @@ def get_media_switch(
         + tcp://localhost:8080#hex
             Scheme: tcp, Host: localhost, Port: 8080, Protocol: hex
 
+      IPv6 addresses need brackets, such as `[fe80::1]:5000`. Anything else in the
+      URL, such as a path, a query or credentials, is an error. Only a single
+      slash at the end is ignored.
+
     Args:
       url (str): The URL at which the device state can be accessed.
       timeout_sec (float | None): Timeout, in seconds, for connecting to the device
@@ -76,8 +80,8 @@ def get_media_switch(
 
     Raises:
       OSError: Communicating with the device failed, or it didn't answer.
-      ValueError: The URL isn't supported, `timeout_sec` isn't a finite number above
-        0, or `input_count` is out of range.
+      ValueError: The URL is malformed or isn't supported, `timeout_sec` isn't a
+        finite number above 0, or `input_count` is out of range.
 
     """
     endpoint = parse_url(url)

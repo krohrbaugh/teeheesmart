@@ -136,6 +136,14 @@ Examples:
 + `tcp://switch.local:8080` ->
   Scheme: `tcp`, Host: `switch.local`, Port: `8080`, Protocol: `hex`
 
+IPv6 addresses need brackets, such as `[fe80::1]:5000`.
+
+A malformed URL raises a `ValueError` before connecting, so that a mistake can't
+change the input on a different device. That includes a URL with no host, an empty
+port or protocol, `tcp:` without the `//`, or parts that device URLs don't use: a
+path, a query, or a username and password. Only a single slash at the end, as in
+`tcp://10.0.0.1/`, is ignored.
+
 ## Limitations
 
 The library was tested and developed using a TESmart [HSW-1601][hsw1601], but
