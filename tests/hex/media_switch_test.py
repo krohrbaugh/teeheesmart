@@ -7,7 +7,11 @@ import pytest
 
 from teeheesmart import MAX_INPUT_COUNT, Buzzer, LedTimeout
 from teeheesmart._hex.io import Command, ConnectionLostError, Instruction
-from teeheesmart._hex.media_switch import UPDATE_ATTEMPTS, MediaSwitch
+from teeheesmart._hex.media_switch import (
+    SELECT_ATTEMPTS,
+    UPDATE_ATTEMPTS,
+    MediaSwitch,
+)
 
 from .fakes import FakeDevice
 
@@ -63,6 +67,7 @@ class TestCreation:
             None,  # SWITCH_VIDEO: 15
             active_input(input_count),
             None,  # SWITCH_VIDEO: 15, again
+            active_input(input_count),  # QUERY_ACTIVE_INPUT
             active_input(ORIGINAL_SOURCE),
         )
 
@@ -77,6 +82,7 @@ class TestCreation:
             switch_to(15),
             switch_to(input_count),
             switch_to(15),
+            QUERY,
             switch_to(ORIGINAL_SOURCE),
         ]
 
@@ -128,6 +134,7 @@ class TestCreation:
             None,  # SWITCH_VIDEO: 15
             active_input(14),
             None,  # SWITCH_VIDEO: 16, again
+            active_input(14),  # QUERY_ACTIVE_INPUT
             active_input(original_source),
         )
 
@@ -137,7 +144,114 @@ class TestCreation:
         assert sut.selected_source == original_source
         assert fake_device.processed_instructions == [
             QUERY,
-            *[switch_to(source) for source in (16, 15, 14, 16, 15)],
+            *[switch_to(source) for source in (16, 15, 14, 16)],
+            QUERY,
+            switch_to(original_source),
+        ]
+
+    def test_input_count_includes_every_reported_input(self) -> None:
+        """An input selected on the switch itself exists, even if it goes silent."""
+        reported_source = 8
+        fake_device = FakeDevice(
+            active_input(ORIGINAL_SOURCE),
+            active_input(reported_source),  # SWITCH_VIDEO: 16
+            *[None] * 8,  # SWITCH_VIDEO: 15 to 8
+            active_input(7),
+            None,  # SWITCH_VIDEO: 9
+            active_input(7),  # QUERY_ACTIVE_INPUT
+            active_input(ORIGINAL_SOURCE),
+        )
+
+        sut = MediaSwitch(fake_device)
+
+        assert sut.input_count == reported_source
+        assert sut.selected_source == ORIGINAL_SOURCE
+        assert fake_device.processed_instructions == [
+            QUERY,
+            *[switch_to(source) for source in range(16, 6, -1)],
+            switch_to(9),
+            QUERY,
+            switch_to(ORIGINAL_SOURCE),
+        ]
+
+    def test_missing_replies_do_not_change_input_count(self) -> None:
+        """A real HSW-1601 can change input without its reply arriving."""
+        fake_device = FakeDevice(
+            active_input(ORIGINAL_SOURCE),
+            None,  # SWITCH_VIDEO: 16
+            active_input(15),
+            None,  # SWITCH_VIDEO: 16, again
+            active_input(16),  # QUERY_ACTIVE_INPUT
+            active_input(ORIGINAL_SOURCE),
+        )
+
+        sut = MediaSwitch(fake_device)
+
+        assert sut.input_count == MAX_INPUT_COUNT
+        assert sut.selected_source == ORIGINAL_SOURCE
+        assert fake_device.processed_instructions == [
+            QUERY,
+            *[switch_to(source) for source in (16, 15, 16)],
+            QUERY,
+            switch_to(ORIGINAL_SOURCE),
+        ]
+
+    def test_replies_naming_lower_input_do_not_change_input_count(self) -> None:
+        """A real HSW-1601 sometimes answers with the input it's changing from."""
+        fake_device = FakeDevice(
+            active_input(ORIGINAL_SOURCE),
+            None,  # SWITCH_VIDEO: 16
+            active_input(15),
+            active_input(15),  # SWITCH_VIDEO: 16, again
+            active_input(15),  # SWITCH_VIDEO: 16, again
+            active_input(16),
+            active_input(ORIGINAL_SOURCE),
+        )
+
+        sut = MediaSwitch(fake_device)
+
+        assert sut.input_count == MAX_INPUT_COUNT
+        assert sut.selected_source == ORIGINAL_SOURCE
+
+    def test_detection_stops_when_replies_keep_naming_lower_input(self) -> None:
+        """A switch could answer requests for missing inputs with the active one."""
+        fake_device = FakeDevice(
+            active_input(ORIGINAL_SOURCE),
+            *[active_input(ORIGINAL_SOURCE)] * 8,  # SWITCH_VIDEO: 16 to 9
+            active_input(8),
+            *[active_input(8)] * SELECT_ATTEMPTS,  # SWITCH_VIDEO: 9
+            active_input(ORIGINAL_SOURCE),
+        )
+
+        sut = MediaSwitch(fake_device)
+
+        assert sut.input_count == 8  # noqa: PLR2004
+        assert fake_device.processed_instructions == [
+            QUERY,
+            *[switch_to(source) for source in range(16, 7, -1)],
+            *[switch_to(9)] * SELECT_ATTEMPTS,
+            switch_to(ORIGINAL_SOURCE),
+        ]
+
+    def test_raises_when_highest_input_cannot_be_confirmed(self) -> None:
+        """Silence is an error rather than a guess, and the input is restored."""
+        fake_device = FakeDevice(
+            active_input(ORIGINAL_SOURCE),
+            None,  # SWITCH_VIDEO: 16
+            active_input(15),
+            None,  # SWITCH_VIDEO: 16, again
+            *[None] * UPDATE_ATTEMPTS,
+            active_input(ORIGINAL_SOURCE),
+        )
+
+        with pytest.raises(TimeoutError, match="status query"):
+            MediaSwitch(fake_device)
+
+        assert fake_device.processed_instructions == [
+            QUERY,
+            *[switch_to(source) for source in (16, 15, 16)],
+            *[QUERY] * UPDATE_ATTEMPTS,
+            switch_to(ORIGINAL_SOURCE),
         ]
 
     @pytest.mark.parametrize(
@@ -238,6 +352,7 @@ class TestCreation:
             *[None] * 14,  # SWITCH_VIDEO: 16 to 3
             active_input(2),
             None,  # SWITCH_VIDEO: 3, again
+            active_input(2),  # QUERY_ACTIVE_INPUT
             active_input(1),
         )
         sut = MediaSwitch(fake_device)
@@ -256,6 +371,7 @@ class TestCreation:
             None,  # SWITCH_VIDEO: 16
             active_input(15),
             None,  # SWITCH_VIDEO: 16, again
+            active_input(15),  # QUERY_ACTIVE_INPUT
             active_input(16),  # SWITCH_VIDEO: original input
             active_input(ORIGINAL_SOURCE),
         )
