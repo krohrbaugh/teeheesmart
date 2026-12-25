@@ -492,19 +492,60 @@ class TestTcpDevice:
 
         assert fake_socket.was_closed
 
-    def test_process_raises_when_connecting_fails(
+    @pytest.mark.parametrize("timeout_count", [1, 2])
+    def test_process_connects_again_after_timeout(
+        self, monkeypatch: pytest.MonkeyPatch, timeout_count: int
+    ) -> None:
+        """A switch that misses a connection usually accepts the next one."""
+        fake_socket = FakeSocket(FakeSocket.FAKE_INSTRUCTION_BYTES)
+        connect_timeouts = self.stub_connecting(
+            monkeypatch, *[TimeoutError()] * timeout_count, fake_socket
+        )
+        sut = TcpDevice(TcpEndpoint("localhost", timeout_sec=0.5))
+
+        assert sut.process(Instruction(Command.QUERY_ACTIVE_INPUT)) is not None
+
+        assert connect_timeouts == [0.5] * (timeout_count + 1)
+        assert len(fake_socket.request_bytes) == 1
+
+    def test_send_connects_again_after_timeout(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A failure to connect is raised as is."""
-
-        def refuse_connection(*_: object, **__: object) -> FakeSocket:
-            raise ConnectionRefusedError
-
-        monkeypatch.setattr(socket, "create_connection", refuse_connection)
+        """Settings are sent once, on the connection that the switch accepts."""
+        fake_socket = FakeSocket()
+        self.stub_connecting(monkeypatch, TimeoutError(), fake_socket)
         sut = self.create_device()
 
-        with pytest.raises(ConnectionRefusedError):
+        sut.send(Instruction(Command.MUTE_BUZZER, 0))
+
+        assert len(fake_socket.request_bytes) == 1
+
+    def test_process_raises_when_connecting_keeps_timing_out(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A switch that can't be reached is reported after the third attempt."""
+        connect_timeouts = self.stub_connecting(
+            monkeypatch, *[TimeoutError()] * 3, FakeSocket()
+        )
+        sut = self.create_device()
+
+        with pytest.raises(TimeoutError):
             sut.process(Instruction(Command.QUERY_ACTIVE_INPUT))
+
+        assert connect_timeouts == [DEFAULT_TIMEOUT_SEC] * 3
+
+    @pytest.mark.parametrize("error", [ConnectionRefusedError(), socket.gaierror()])
+    def test_process_does_not_retry_other_errors_when_connecting(
+        self, monkeypatch: pytest.MonkeyPatch, error: OSError
+    ) -> None:
+        """Only a timeout is worth another attempt. Other errors are raised as is."""
+        connect_timeouts = self.stub_connecting(monkeypatch, error, FakeSocket())
+        sut = self.create_device()
+
+        with pytest.raises(type(error)):
+            sut.process(Instruction(Command.QUERY_ACTIVE_INPUT))
+
+        assert len(connect_timeouts) == 1
 
     def test_process_does_not_hide_unexpected_errors(
         self, monkeypatch: pytest.MonkeyPatch
@@ -547,6 +588,27 @@ class TestTcpDevice:
 
         patch.setattr(socket, "create_connection", create_connection)
         return fake_socket
+
+    def stub_connecting(
+        self, patch: pytest.MonkeyPatch, *results: FakeSocket | OSError
+    ) -> list[float | None]:
+        """
+        Return or raise the results, in order, when connecting.
+
+        Returns the list that each attempt adds its timeout to.
+        """
+        remaining = list(results)
+        timeouts: list[float | None] = []
+
+        def create_connection(_: object, timeout: float | None) -> FakeSocket:
+            timeouts.append(timeout)
+            result = remaining.pop(0)
+            if isinstance(result, OSError):
+                raise result
+            return result
+
+        patch.setattr(socket, "create_connection", create_connection)
+        return timeouts
 
     def create_device(self) -> TcpDevice:
         """Return a device whose endpoint is localhost."""
